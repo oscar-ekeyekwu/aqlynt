@@ -14,3 +14,7 @@ Thumbs.db
 *.cer
 *.provisionprofile
 build/certs/
+
+# Brand guide: a design record kept outside source control. The logo files in
+# docs/brand/logo/ are tracked and are regenerated with `npm run brand`.
+docs/brand/aqlynt-brand-identity.html
