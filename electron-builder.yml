@@ -1,0 +1,174 @@
+# Aqlynt — electron-builder configuration (electron-builder 26.x)
+# Every key below was checked against node_modules/app-builder-lib/scheme.json.
+#
+# Signing and notarisation are driven ONLY by environment variables (see docs/distribution/signing.md):
+#   Windows : CSC_LINK / CSC_KEY_PASSWORD or WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD (Authenticode .pfx),
+#             or Azure Trusted Signing (azureSignOptions injected by CI with -c overrides + AZURE_* credentials).
+#   macOS   : CSC_LINK / CSC_KEY_PASSWORD (Developer ID Application .p12)
+#             + APPLE_API_KEY (path to .p8) / APPLE_API_KEY_ID / APPLE_API_ISSUER for notarisation.
+# Without them, builds are produced unsigned (CI emits a warning annotation).
+
+appId: com.aqlynt.desktop
+productName: Aqlynt
+copyright: Copyright © 2026 Oscar Ekeyekwu
+
+directories:
+  output: dist
+  buildResources: build
+
+# Only the compiled bundles and package.json are shipped. Production node_modules
+# are added by electron-builder automatically (devDependencies are excluded).
+files:
+  - out/**
+  - package.json
+  - "!out/**/*.map"
+  - "!**/node_modules/**/*.map"
+  - "!**/node_modules/**/{CHANGELOG.md,README.md,readme.md}"
+
+asar: true
+
+# Shipped outside the ASAR archive as plain files under <resources>/ (dev: <repo>/resources/):
+#  - skills/          built-in engineering skills (SKILL.md folders) read at runtime
+#  - mcp-bridge.cjs   dependency-free MCP stdio relay, run by agents as
+#                     `<Aqlynt executable> <resources>/mcp-bridge.cjs` with ELECTRON_RUN_AS_NODE=1
+#  - LICENSE, NOTICE  Aqlynt's own licence (Apache-2.0) and copyright notice, which section 4 of the
+#                     licence requires to travel with every redistributed copy. (Electron's own licence
+#                     files are placed outside <resources>/, so the names do not collide.)
+extraResources:
+  - from: LICENSE
+    to: LICENSE
+  - from: NOTICE
+    to: NOTICE
+  - from: resources/skills
+    to: skills
+    filter:
+      - "**/*"
+  - from: resources/mcp-bridge.cjs
+    to: mcp-bridge.cjs
+
+# Hardening via @electron/fuses (applied before signing).
+# runAsNode stays ENABLED: the MCP stdio bridge runs in run-as-node mode because Electron's
+#   main-process stdio is unreliable for GUI-subsystem builds on Windows. The relay is a byte pipe
+#   with no capabilities of its own; see docs/adr/0004-mcp-stdio-bridge-script.md and the threat model.
+# grantFileProtocolExtraPrivileges is disabled: the renderer is served from the custom app:// protocol.
+electronFuses:
+  runAsNode: true
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # Re-applies an ad-hoc signature on arm64 macOS when no Developer ID identity is available,
+  # so unsigned arm64 builds still launch after the fuses are flipped.
+  resetAdHocDarwinSignature: true
+
+# Stable builds emit latest*.yml AND beta*.yml so beta-channel users also receive stable releases.
+generateUpdatesFilesForAllChannels: true
+
+# The GitHub owner/repo are NOT hard-coded here. The release workflow passes the repository it runs in with
+#   -c.publish.owner=<repository_owner> -c.publish.repo=<repository name>
+# so a fork publishes to, and updates from, its own releases. Local `npm run dist` builds fall back to
+# package.json "repository" (oscar-ekeyekwu/aqlynt), the canonical update feed.
+publish:
+  provider: github
+  releaseType: release
+  vPrefixedTagName: true
+
+# ─────────────────────────────── Windows ───────────────────────────────
+win:
+  icon: build/icon.png
+  executableName: Aqlynt
+  # Verify the Authenticode publisher of downloaded updates (effective once releases are signed).
+  verifyUpdateCodeSignature: true
+  target:
+    # Per-user NSIS installer (no admin rights). x64 + arm64 are bundled into one installer.
+    - target: nsis
+      arch: [x64, arm64]
+    # Portable executable — never auto-updates (notify-only).
+    - target: portable
+      arch: [x64, arm64]
+    # Optional enterprise MSI (x64). Managed by IT tooling — Aqlynt never self-updates an MSI install.
+    - target: msi
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Aqlynt
+  # User data (projects' ledgers, settings, encrypted secrets) is kept on uninstall by default.
+  # See docs/distribution/upgrade-and-recovery.md for manual removal.
+  deleteAppDataOnUninstall: false
+  differentialPackage: true
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+
+msi:
+  oneClick: false
+  perMachine: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Aqlynt
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+# ─────────────────────────────── macOS ───────────────────────────────
+mac:
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    # The zip target is required by electron-updater (Squirrel.Mac) for auto-update.
+    - target: zip
+      arch: [arm64, x64]
+  artifactName: ${productName}-${version}-${arch}-mac.${ext}
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  # Minimal entitlements: V8 JIT only (matches @electron/osx-sign defaults for the main app).
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # Electron 45 supports macOS 13 (Ventura) and later.
+  minimumSystemVersion: "13.0"
+  darkModeSupport: true
+  # Notarisation runs automatically when APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are set.
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  writeUpdateInfo: false
+
+# ─────────────────────────────── Linux ───────────────────────────────
+linux:
+  icon: build/icon.png
+  category: Development
+  synopsis: Agent-first, local-first engineering environment
+  description: Aqlynt is a local-first desktop environment for working with coding agents under explicit permissions, with an audit ledger and reversible changes.
+  executableName: aqlynt
+  maintainer: Oscar Ekeyekwu <oscarekeyekwu@gmail.com>
+  vendor: Oscar Ekeyekwu
+  target:
+    # AppImage supports in-app updates via electron-updater.
+    - target: AppImage
+      arch: [x64]
+    # deb/rpm are owned by the system package manager — Aqlynt only notifies about updates.
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+
+appImage:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+deb:
+  packageName: aqlynt
+  artifactName: ${name}_${version}_${arch}.${ext}
+  priority: optional
+
+rpm:
+  packageName: aqlynt
+  artifactName: ${name}-${version}.${arch}.${ext}

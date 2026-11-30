@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, test, build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Build bundles
+        run: npm run build
+
+      # Ubuntu 24.04 runners restrict unprivileged user namespaces, which Chromium's sandbox needs.
+      # Relax it for the runner instead of launching Electron with --no-sandbox.
+      - name: Allow Chromium sandbox (Linux runner)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: First-launch smoke test
+        shell: bash
+        env:
+          AQLYNT_DATA_DIR: ${{ runner.temp }}/aqlynt-smoke
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a npx electron . --smoke-test
+          else
+            npx electron . --smoke-test
+          fi
+
+      - name: Validate packaging configuration
+        shell: bash
+        run: |
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            import { createRequire } from 'node:module';
+            const require = createRequire(import.meta.url);
+            const YAML = (await import('yaml')).default;
+            const cfg = YAML.parse(readFileSync('electron-builder.yml', 'utf8'));
+            const { validateConfiguration } = require('app-builder-lib/out/util/config/config.js');
+            const { DebugLogger } = require('builder-util');
+            await validateConfiguration(cfg, new DebugLogger(false));
+            console.log('electron-builder.yml is valid');
+          "

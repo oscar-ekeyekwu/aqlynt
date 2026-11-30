@@ -1,0 +1,299 @@
+name: Release
+
+# A pushed tag v<semver> (e.g. v0.2.0 or v0.2.0-beta.1) runs the full release pipeline:
+#   1. dependency installation   2. type checking          3. unit + integration tests
+#   4. platform builds           5. code signing (if configured)
+#   6. artifact integrity verification
+#   7. checksums + release metadata
+#   8. GitHub Release publication 9. update feed publication (latest*.yml / beta*.yml assets)
+# Tags containing "-" are published as GitHub pre-releases (beta channel).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify (typecheck + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json version
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag ${TAG} does not match package.json version ${PKG_VERSION}"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and integration tests
+        run: npm test
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: macos-latest
+            platform: mac
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Linux packaging prerequisites
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build bundles
+        run: npm run build
+
+      # Secrets are mapped to SECRET_* names and only exported for the packaging step when non-empty.
+      # electron-builder treats an empty-string credential as "set", so empty values must never be passed.
+      - name: Configure code signing
+        id: signing
+        shell: bash
+        env:
+          SECRET_CSC_LINK: ${{ secrets.CSC_LINK }}
+          SECRET_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          SECRET_WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          SECRET_WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          SECRET_APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          SECRET_APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          SECRET_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          SECRET_AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          SECRET_AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          SECRET_AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGN_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
+          AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
+          AZURE_SIGN_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
+          AZURE_SIGN_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          export_if_set() {
+            local name="$1" value="$2"
+            if [ -n "$value" ]; then
+              local delim
+              delim="EOF_$(node -e "process.stdout.write(require('crypto').randomBytes(8).toString('hex'))")"
+              { echo "${name}<<${delim}"; echo "$value"; echo "${delim}"; } >> "$GITHUB_ENV"
+            fi
+          }
+          signed=false
+          azure=false
+          case "$PLATFORM" in
+            win)
+              if [ -n "$SECRET_AZURE_CLIENT_SECRET" ] && [ -n "$AZURE_SIGN_ENDPOINT" ]; then
+                export_if_set AZURE_TENANT_ID "$SECRET_AZURE_TENANT_ID"
+                export_if_set AZURE_CLIENT_ID "$SECRET_AZURE_CLIENT_ID"
+                export_if_set AZURE_CLIENT_SECRET "$SECRET_AZURE_CLIENT_SECRET"
+                azure=true
+                signed=true
+              elif [ -n "$SECRET_WIN_CSC_LINK" ] || [ -n "$SECRET_CSC_LINK" ]; then
+                export_if_set WIN_CSC_LINK "$SECRET_WIN_CSC_LINK"
+                export_if_set WIN_CSC_KEY_PASSWORD "$SECRET_WIN_CSC_KEY_PASSWORD"
+                export_if_set CSC_LINK "$SECRET_CSC_LINK"
+                export_if_set CSC_KEY_PASSWORD "$SECRET_CSC_KEY_PASSWORD"
+                signed=true
+              fi
+              ;;
+            mac)
+              if [ -n "$SECRET_CSC_LINK" ]; then
+                export_if_set CSC_LINK "$SECRET_CSC_LINK"
+                export_if_set CSC_KEY_PASSWORD "$SECRET_CSC_KEY_PASSWORD"
+                signed=true
+                if [ -n "$SECRET_APPLE_API_KEY_BASE64" ] && [ -n "$SECRET_APPLE_API_KEY_ID" ] && [ -n "$SECRET_APPLE_API_ISSUER" ]; then
+                  key_path="${RUNNER_TEMP}/AuthKey_${SECRET_APPLE_API_KEY_ID}.p8"
+                  node -e "require('fs').writeFileSync(process.argv[1], Buffer.from(process.env.SECRET_APPLE_API_KEY_BASE64, 'base64'), { mode: 0o600 })" "$key_path"
+                  export_if_set APPLE_API_KEY "$key_path"
+                  export_if_set APPLE_API_KEY_ID "$SECRET_APPLE_API_KEY_ID"
+                  export_if_set APPLE_API_ISSUER "$SECRET_APPLE_API_ISSUER"
+                else
+                  echo "::warning title=Not notarized::macOS build is signed but NOT notarized (APPLE_API_KEY_BASE64/APPLE_API_KEY_ID/APPLE_API_ISSUER missing). Gatekeeper will block it."
+                fi
+              else
+                # No identity: do not let electron-builder search the runner keychain.
+                echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+              fi
+              ;;
+            linux)
+              signed=na
+              ;;
+          esac
+          if [ "$signed" = "false" ]; then
+            echo "::warning title=Unsigned build::${PLATFORM} artifacts are UNSIGNED. Users will see OS trust warnings and macOS auto-update will not work. See docs/distribution/signing.md."
+          fi
+          echo "azure=${azure}" >> "$GITHUB_OUTPUT"
+          echo "signed=${signed}" >> "$GITHUB_OUTPUT"
+
+      # --publish never: electron-builder only builds. Publication happens once, in the release job,
+      # after every platform has been built and verified. The owner/repo overrides are embedded in
+      # app-update.yml so installed apps know which GitHub repository is their update feed.
+      - name: Package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          USE_AZURE: ${{ steps.signing.outputs.azure }}
+          AZURE_SIGN_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
+          AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
+          AZURE_SIGN_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
+          AZURE_SIGN_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
+        run: |
+          set -euo pipefail
+          args=("--${PLATFORM}" --publish never "-c.publish.owner=${OWNER}" "-c.publish.repo=${REPO}")
+          if [ "$USE_AZURE" = "true" ]; then
+            args+=("-c.win.azureSignOptions.endpoint=${AZURE_SIGN_ENDPOINT}"
+                   "-c.win.azureSignOptions.codeSigningAccountName=${AZURE_SIGN_ACCOUNT}"
+                   "-c.win.azureSignOptions.certificateProfileName=${AZURE_SIGN_PROFILE}"
+                   "-c.win.azureSignOptions.publisherName=${AZURE_SIGN_PUBLISHER}")
+          fi
+          npx electron-builder "${args[@]}"
+
+      - name: Verify artifact integrity
+        run: node scripts/verify-artifacts.mjs dist --platform ${{ matrix.platform }}
+
+      - name: Allow Chromium sandbox (Linux runner)
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # Launch the *packaged* app (fuses applied, resources from extraResources, ASAR) and verify first
+      # launch: UI renders, sandboxed preload bridge, IPC validation, MCP bridge, and the stdio relay
+      # started with the packaged binary in run-as-node mode.
+      - name: Packaged first-launch smoke test
+        shell: bash
+        env:
+          AQLYNT_DATA_DIR: ${{ runner.temp }}/aqlynt-smoke
+        run: |
+          case "$RUNNER_OS" in
+            Windows) exe="$(ls -d dist/win-unpacked/*.exe | grep -iv uninstall | head -n1)"; "$exe" --smoke-test ;;
+            macOS)   if [ "$(uname -m)" = "arm64" ]; then dir=dist/mac-arm64; else dir=dist/mac; fi
+                     "$dir/Aqlynt.app/Contents/MacOS/Aqlynt" --smoke-test ;;
+            Linux)   xvfb-run -a dist/linux-unpacked/aqlynt --smoke-test ;;
+          esac
+
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}"/AuthKey_*.p8
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqlynt-${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/*.exe
+            dist/*.msi
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.blockmap
+            dist/latest*.yml
+            dist/beta*.yml
+            dist/alpha*.yml
+            !dist/__uninstaller*
+
+  release:
+    name: Publish GitHub Release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: aqlynt-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Re-verify artifacts after transfer
+        run: node scripts/verify-artifacts.mjs release-assets --platform win,mac,linux
+
+      - name: Generate checksums and release metadata
+        run: node scripts/checksums.mjs release-assets --version "${{ needs.verify.outputs.version }}"
+
+      - name: Prepare release notes
+        id: notes
+        shell: bash
+        run: |
+          if node scripts/release-notes.mjs "${{ needs.verify.outputs.version }}" > release-notes.md; then
+            echo "mode=file" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No CHANGELOG section for ${{ needs.verify.outputs.version }}; using generated notes."
+            echo "mode=generate" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish release and update feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          NOTES_MODE: ${{ steps.notes.outputs.mode }}
+        run: |
+          set -euo pipefail
+          args=(release create "$TAG" --verify-tag --title "Aqlynt ${VERSION}")
+          if [ "$NOTES_MODE" = "file" ]; then args+=(--notes-file release-notes.md); else args+=(--generate-notes); fi
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); else args+=(--latest); fi
+          shopt -s nullglob
+          assets=(release-assets/*)
+          gh "${args[@]}" "${assets[@]}"

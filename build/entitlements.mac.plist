@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Aqlynt hardened-runtime entitlements (Developer ID distribution, not Mac App Store).
+  Deliberately minimal: only V8's JIT is allowed, matching @electron/osx-sign's default
+  entitlements for the main application. Aqlynt does not request camera, microphone,
+  location, USB or Bluetooth access, and does not disable library validation.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+  </dict>
+</plist>
