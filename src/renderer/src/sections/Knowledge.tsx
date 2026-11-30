@@ -4,7 +4,7 @@ import { call, useAsync, useEvent } from '../api';
 import { useRunner } from '../toast';
 import { SectionHeader } from '../components/SectionHeader';
 import { Button } from '../components/Button';
-import { Badge, StatusBadge } from '../components/Badge';
+import { Badge, StatusBadge, statusTone } from '../components/Badge';
 import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
@@ -78,7 +78,7 @@ export function KnowledgeSection({ projectId }: { projectId: string }) {
     <div className="stack">
       <SectionHeader
         title="Project knowledge"
-        description="Persistent, project-scoped intelligence. Verified facts are kept separate from agent hypotheses, and facts whose source files change are marked stale."
+        description="What AQLYNT and its agents have learned about this codebase — architecture, modules, conventions, decisions. Confirmed facts are kept apart from agent guesses, and a fact is marked stale as soon as its source files change."
         actions={
           <>
             <Button onClick={() => setAddOpen(true)}>Add fact</Button>
@@ -90,31 +90,30 @@ export function KnowledgeSection({ projectId }: { projectId: string }) {
       />
       {summary.error ? <ErrorBanner message={summary.error} onRetry={summary.reload} /> : null}
       {s ? (
-        <div className="grid-3">
+        <div className="readout" role="group" aria-label="Filter facts by status">
+          <button type="button" className="readout-item button" onClick={() => setStatus('')} aria-pressed={status === ''} title="Show every fact">
+            <span className="readout-label">All facts</span>
+            <span className="readout-value">
+              {s.total}
+              <span className="unit">refreshed {formatRelative(s.lastRefreshedAt)}</span>
+            </span>
+          </button>
           {STATUSES.map((st) => (
             <button
               key={st}
               type="button"
-              className="card tight"
-              style={{ textAlign: 'left', cursor: 'pointer', borderColor: status === st ? 'var(--accent)' : undefined }}
+              className="readout-item button"
               onClick={() => setStatus(status === st ? '' : st)}
               aria-pressed={status === st}
               title={STATUS_HELP[st]}
             >
-              <div className="stat">
-                <span className="stat-value">{s.byStatus[st]}</span>
-                <span className="stat-label">
-                  <StatusBadge status={st} />
-                </span>
-              </div>
+              <span className="readout-label">{st}</span>
+              <span className="readout-value">
+                <span className={`dot tone-${statusTone(st).tone}${statusTone(st).hollow ? ' hollow' : ''}`} aria-hidden="true" />
+                {s.byStatus[st]}
+              </span>
             </button>
           ))}
-          <div className="card tight">
-            <div className="stat">
-              <span className="stat-value">{s.total}</span>
-              <span className="stat-label">total · refreshed {formatRelative(s.lastRefreshedAt)}</span>
-            </div>
-          </div>
         </div>
       ) : null}
       <div className="row">

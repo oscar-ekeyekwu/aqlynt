@@ -9,7 +9,9 @@ import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
-import { formatActor, formatDate, pluralize } from '../format';
+import { formatActor, formatDate, formatRelative, pluralize } from '../format';
+import { Icon } from '../components/Icon';
+import { FileKind } from '../components/DiffView';
 
 const STATUS_TONE = { modified: 'info', added: 'success', deleted: 'danger' } as const;
 
@@ -50,19 +52,20 @@ export function CheckpointsSection({ projectId }: { projectId: string }) {
     <div className="stack">
       <SectionHeader
         title="Checkpoints"
-        description="Snapshots of the working tree. Git projects use private refs under refs/aqlynt (your branches and index are untouched); other projects use local snapshots."
+        description="Snapshots of your working tree you can compare and restore. In Git projects they are private refs under refs/aqlynt — your branches and index are never touched; other projects use local snapshots."
       />
-      <div className="card tight">
-        <div className="row nowrap-row">
+      <div className="list">
+        <div className="list-row compact">
+          <Icon name="flag" size={15} className="muted" />
           <input
             type="text"
             aria-label="Checkpoint label"
-            placeholder="Checkpoint label (e.g. before refactor)"
+            placeholder="Name a checkpoint, e.g. before refactor"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void create()}
           />
-          <Button variant="primary" onClick={() => void create()} busy={busy === 'create'}>
+          <Button variant="primary" icon="plus" onClick={() => void create()} busy={busy === 'create'}>
             Create checkpoint
           </Button>
         </div>
@@ -79,52 +82,64 @@ export function CheckpointsSection({ projectId }: { projectId: string }) {
       {list.error ? <ErrorBanner message={list.error} onRetry={list.reload} /> : null}
       {list.loading && !list.data ? <Loading /> : null}
       {!list.loading && checkpoints.length === 0 ? (
-        <EmptyState title="No checkpoints">Aqlynt creates checkpoints before agent turns when enabled in Settings.</EmptyState>
+        <EmptyState icon="flag" title="No checkpoints yet">A checkpoint is a snapshot of your working tree you can restore later. AQLYNT creates one before every agent turn when that is enabled in Settings → Execution, and you can create one by hand above.</EmptyState>
       ) : null}
-      {checkpoints.map((cp) => {
-        const diff = diffs[cp.id];
-        return (
-          <div key={cp.id} className="card tight">
-            <div className="row between">
-              <div className="stack tight" style={{ gap: 2 }}>
-                <strong>{cp.label}</strong>
-                <span className="subtle">
-                  {formatDate(cp.createdAt)} · {formatActor(cp.actor)} · {pluralize(cp.fileCount, 'file')}
-                  {cp.ref ? <span className="mono"> · {cp.ref}</span> : null}
+      {checkpoints.length > 0 ? (
+        <div className="list">
+          {checkpoints.map((cp) => {
+            const diff = diffs[cp.id];
+            return (
+              <article key={cp.id} className="list-row">
+                <span className="list-row-lead">
+                  <Icon name={cp.strategy === 'git' ? 'branch' : 'flag'} size={15} />
                 </span>
-              </div>
-              <div className="row">
-                <Badge tone={cp.strategy === 'git' ? 'info' : 'accent'}>{cp.strategy}</Badge>
-                {cp.partial ? <Badge tone="warning" title="Some files exceeded snapshot limits">partial</Badge> : null}
-                <Button size="sm" onClick={() => void loadDiff(cp)} busy={busy === `diff:${cp.id}`}>
-                  Compare with now
-                </Button>
-                <Button size="sm" variant="danger" onClick={() => void beginRestore(cp)}>
-                  Restore…
-                </Button>
-              </div>
-            </div>
-            {diff ? (
-              diff.changed.length === 0 ? (
-                <p className="muted small" style={{ marginTop: 8 }}>
-                  No differences from the current working tree.
-                </p>
-              ) : (
-                <details style={{ marginTop: 8 }}>
-                  <summary>{pluralize(diff.changed.length, 'file')} differ from the current working tree</summary>
-                  <ul className="list-plain mono small">
-                    {diff.changed.map((c) => (
-                      <li key={c.path}>
-                        <Badge tone={STATUS_TONE[c.status]}>{c.status}</Badge> {c.path}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )
-            ) : null}
-          </div>
-        );
-      })}
+                <div className="list-row-main">
+                  <div className="list-row-title">
+                    <strong>{cp.label}</strong>
+                    <Badge tone="outline">{cp.strategy === 'git' ? 'git ref' : 'snapshot'}</Badge>
+                    {cp.partial ? (
+                      <Badge tone="warning" title="Some files exceeded snapshot limits">
+                        partial
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="list-row-meta">
+                    <span title={formatDate(cp.createdAt)}>{formatRelative(cp.createdAt)}</span>
+                    <span>{formatActor(cp.actor)}</span>
+                    <span>{pluralize(cp.fileCount, 'file')}</span>
+                    {cp.ref ? <span className="mono">{cp.ref}</span> : null}
+                  </div>
+                  {diff ? (
+                    diff.changed.length === 0 ? (
+                      <span className="small muted list-row-extra">Identical to the current working tree.</span>
+                    ) : (
+                      <details className="list-row-extra">
+                        <summary className="small">{pluralize(diff.changed.length, 'file')} differ from the current working tree</summary>
+                        <ul className="list-plain mono" style={{ fontSize: 11, marginTop: 6 }}>
+                          {diff.changed.map((c) => (
+                            <li key={c.path} className="row tight nowrap-row">
+                              <FileKind kind={c.status} />
+                              <span className="truncate">{c.path}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )
+                  ) : null}
+                </div>
+                <div className="list-row-actions">
+                  <Button size="sm" onClick={() => void loadDiff(cp)} busy={busy === `diff:${cp.id}`}>
+                    Compare with now
+                  </Button>
+                  <Button size="sm" variant="danger-subtle" icon="undo" onClick={() => void beginRestore(cp)}>
+                    Restore…
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
       {restoreTarget ? (
         <RestoreDialog
           projectId={projectId}

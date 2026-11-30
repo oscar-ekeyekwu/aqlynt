@@ -25,7 +25,7 @@ export function bridgeAvailable(): boolean {
 
 export async function call<C extends IpcChannel>(channel: C, input: IpcInput<C>): Promise<IpcOutput<C>> {
   const api = bridge();
-  if (!api) throw new IpcCallError('NO_BRIDGE', 'The Aqlynt bridge is unavailable. Restart the application.');
+  if (!api) throw new IpcCallError('NO_BRIDGE', 'The AQLYNT bridge is unavailable. Restart the application.');
   const result = await api.invoke(channel, input);
   if (result.ok) return result.value;
   throw new IpcCallError(result.error.code, result.error.message);

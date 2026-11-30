@@ -55,7 +55,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     executables: ['git'],
     versionArgs: ['--version'],
     capabilities: ['status', 'diff', 'log', 'checkpoint', 'worktree'],
-    install: { instructions: 'Install Git from https://git-scm.com/downloads (optional — Aqlynt falls back to file snapshots).', homepage: 'https://git-scm.com', license: 'GPL-2.0' },
+    install: { instructions: 'Install Git from https://git-scm.com/downloads (optional — AQLYNT falls back to file snapshots).', homepage: 'https://git-scm.com', license: 'GPL-2.0' },
   },
   // ── Terminal ──
   {

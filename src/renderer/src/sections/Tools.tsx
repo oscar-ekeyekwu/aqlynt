@@ -10,6 +10,9 @@ import { Loading } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
 import { Tabs } from '../components/Tabs';
 import { Checkbox } from '../components/Field';
+import { Icon } from '../components/Icon';
+import { Segmented } from '../components/Segmented';
+import { IntegrationsMap } from '../components/IntegrationsMap';
 import { ToolTable } from './Mcp';
 
 const CATEGORY_LABEL: Record<IntegrationCategory, string> = {
@@ -30,19 +33,28 @@ const CATEGORY_LABEL: Record<IntegrationCategory, string> = {
   'binary-analysis': 'Binary analysis',
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  available: 'Detected',
+  missing: 'Not found',
+  planned: 'Planned — not yet supported',
+  error: 'Error',
+  disabled: 'Disabled',
+};
+
 export function ToolsSection({ projectId }: { projectId: string | null }) {
   const [tab, setTab] = useState<'tools' | 'integrations'>('integrations');
   return (
     <div className="stack">
       <SectionHeader
-        title="Tools & integrations"
-        description="Optional engineering toolchains Aqlynt can detect and use. Nothing third-party is bundled or installed without your approval; missing tools simply make dependent features unavailable."
+        title="Toolchain"
+        description="Developer tools AQLYNT detected on this machine — Git, test runners, build systems and more. Agents use them only through AQLYNT’s tools. Nothing third-party is bundled or installed without your approval; a missing tool simply makes the features that need it unavailable."
       />
+      <IntegrationsMap current="tools" />
       <Tabs
-        label="Tools views"
+        label="Toolchain views"
         tabs={[
-          { id: 'integrations', label: 'Integrations' },
-          { id: 'tools', label: 'Engineering tools (MCP)' },
+          { id: 'integrations', label: 'Detected tools' },
+          { id: 'tools', label: 'What agents can do with them' },
         ]}
         active={tab}
         onChange={setTab}
@@ -56,6 +68,10 @@ function EngineeringTools({ projectId }: { projectId: string | null }) {
   const tools = useAsync(() => call('tools.list', projectId ? { projectId } : {}), [projectId]);
   return (
     <div className="stack">
+      <p className="muted small" style={{ margin: 0 }}>
+        The engineering tools agents can call{projectId ? ' in this project' : ''}, and which of them are available given the toolchain
+        detected here.
+      </p>
       {tools.error ? <ErrorBanner message={tools.error} onRetry={tools.reload} /> : null}
       {tools.loading && !tools.data ? <Loading /> : null}
       {tools.data ? <ToolTable tools={tools.data} /> : null}
@@ -63,55 +79,79 @@ function EngineeringTools({ projectId }: { projectId: string | null }) {
   );
 }
 
+type Filter = 'all' | 'available' | 'missing';
+
 function Integrations({ projectId }: { projectId: string | null }) {
   const list = useAsync(() => call('toolchain.list', projectId ? { projectId } : {}), [projectId]);
+  const [filter, setFilter] = useState<Filter>('all');
   const { busy, run } = useRunner();
 
   const refresh = () =>
-    run('refresh', async () => {
-      list.setData(await call('toolchain.refresh', projectId ? { projectId } : {}));
-    }, 'Toolchain detection refreshed');
+    run(
+      'refresh',
+      async () => {
+        list.setData(await call('toolchain.refresh', projectId ? { projectId } : {}));
+      },
+      'Toolchain detection refreshed',
+    );
+
+  const all = list.data ?? [];
+  const counts = {
+    available: all.filter((i) => i.status === 'available').length,
+    missing: all.filter((i) => i.status === 'missing' || i.status === 'error').length,
+  };
 
   const grouped = useMemo(() => {
     const map = new Map<IntegrationCategory, IntegrationDTO[]>();
     for (const i of list.data ?? []) {
+      if (filter === 'available' && i.status !== 'available') continue;
+      if (filter === 'missing' && i.status !== 'missing' && i.status !== 'error') continue;
       const arr = map.get(i.category) ?? [];
       arr.push(i);
       map.set(i.category, arr);
     }
     return Array.from(map.entries());
-  }, [list.data]);
+  }, [list.data, filter]);
 
   const update = (updated: IntegrationDTO) => list.setData((l) => (l ?? []).map((x) => (x.id === updated.id ? updated : x)));
 
   return (
     <div className="stack">
       <div className="row between">
-        <span className="subtle">
-          {(list.data ?? []).filter((i) => i.status === 'available').length} available ·{' '}
-          {(list.data ?? []).filter((i) => i.status === 'missing').length} missing ·{' '}
-          {(list.data ?? []).filter((i) => i.status === 'planned').length} planned
-        </span>
-        <Button onClick={() => void refresh()} busy={busy === 'refresh'}>
+        <Segmented
+          label="Filter tools"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: 'all', label: 'All', count: all.length },
+            { id: 'available', label: 'Detected', count: counts.available },
+            { id: 'missing', label: 'Not found', count: counts.missing },
+          ]}
+        />
+        <Button icon="refresh" onClick={() => void refresh()} busy={busy === 'refresh'}>
           Re-detect
         </Button>
       </div>
       {list.error ? <ErrorBanner message={list.error} onRetry={list.reload} /> : null}
       {list.loading && !list.data ? <Loading label="Detecting toolchains…" /> : null}
-      {!list.loading && grouped.length === 0 ? <EmptyState title="No integrations registered" /> : null}
-      {grouped.map(([category, items]) => (
-        <section key={category} className="stack tight">
-          <h3>{CATEGORY_LABEL[category] ?? category}</h3>
-          {items.map((i) => (
-            <IntegrationCard key={i.id} integration={i} onUpdated={update} />
+      {!list.loading && grouped.length === 0 ? <EmptyState icon="package" title="Nothing in this view" /> : null}
+      {grouped.length > 0 ? (
+        <div className="list">
+          {grouped.map(([category, items]) => (
+            <div key={category}>
+              <div className="list-group-title eyebrow">{CATEGORY_LABEL[category] ?? category}</div>
+              {items.map((i) => (
+                <IntegrationRow key={i.id} integration={i} onUpdated={update} />
+              ))}
+            </div>
           ))}
-        </section>
-      ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function IntegrationCard({ integration: i, onUpdated }: { integration: IntegrationDTO; onUpdated: (i: IntegrationDTO) => void }) {
+function IntegrationRow({ integration: i, onUpdated }: { integration: IntegrationDTO; onUpdated: (i: IntegrationDTO) => void }) {
   const toast = useToast();
   const [path, setPath] = useState(i.configuredPath ?? '');
   const { busy, run } = useRunner();
@@ -125,91 +165,104 @@ function IntegrationCard({ integration: i, onUpdated }: { integration: Integrati
       toast(res.started ? 'info' : 'warning', res.message);
     });
 
+  const planned = i.status === 'planned';
+
   return (
-    <article className="card tight">
-      <div className="row between">
-        <div className="row">
+    <article className="list-row" style={planned ? { opacity: 0.7 } : undefined}>
+      <div className="list-row-main">
+        <div className="list-row-title">
           <strong>{i.name}</strong>
-          <StatusBadge status={i.status} />
-          {i.version ? <span className="subtle">v{i.version}</span> : null}
+          {i.version ? <span className="subtle mono">v{i.version}</span> : null}
           {i.languages && i.languages.length > 0 ? <span className="subtle">{i.languages.join(', ')}</span> : null}
         </div>
-        {i.status !== 'planned' ? (
-          <Checkbox checked={i.enabled} onChange={(v) => void configure({ enabled: v })} label="Enabled" disabled={busy === 'configure'} />
-        ) : null}
-      </div>
-      <p className="small muted" style={{ margin: '4px 0' }}>
-        {i.description}
-      </p>
-      {i.path ? <div className="subtle mono">{i.path}</div> : null}
-      {i.detail ? <div className="small">{i.detail}</div> : null}
-      {i.capabilities.length > 0 ? (
-        <div className="chips" style={{ marginTop: 4 }}>
-          {i.capabilities.map((c) => (
-            <Badge key={c} tone="outline">
-              {c}
-            </Badge>
-          ))}
+        <div className="list-row-meta">
+          <StatusBadge status={i.status} label={STATUS_LABEL[i.status] ?? i.status} />
+          {i.path ? <span className="mono truncate">{i.path}</span> : null}
         </div>
-      ) : null}
-      {i.targets && i.targets.length > 0 ? (
-        <details style={{ marginTop: 6 }}>
-          <summary className="subtle">{i.targets.length} project targets</summary>
-          <ul className="list-plain small">
-            {i.targets.map((t) => (
-              <li key={t.id}>
-                <Badge tone="accent">{t.kind}</Badge> <strong>{t.label}</strong>{' '}
-                <span className="mono subtle">
-                  {[t.command, ...t.args].join(' ')} {t.cwd && t.cwd !== '.' ? `(in ${t.cwd})` : ''}
-                </span>
-              </li>
+        <p className="list-row-desc" style={{ marginTop: 2 }}>
+          {i.description}
+        </p>
+        {i.detail ? <div className="small muted">{i.detail}</div> : null}
+        {i.capabilities.length > 0 ? (
+          <div className="chips" style={{ marginTop: 4 }}>
+            {i.capabilities.map((c) => (
+              <Badge key={c} tone="outline">
+                {c}
+              </Badge>
             ))}
-          </ul>
-        </details>
-      ) : null}
-      {i.status !== 'planned' ? (
-        <details style={{ marginTop: 6 }}>
-          <summary className="subtle">Configure</summary>
-          <div className="row nowrap-row" style={{ marginTop: 6 }}>
-            <input
-              type="text"
-              className="mono"
-              aria-label={`Custom path for ${i.name}`}
-              placeholder="Custom executable path (optional)"
-              value={path}
-              onChange={(e) => setPath(e.target.value)}
-            />
-            <Button size="sm" onClick={() => void configure({ path: path.trim() || null })} busy={busy === 'configure'}>
-              Save path
-            </Button>
-            {i.configuredPath ? (
-              <Button size="sm" variant="ghost" onClick={() => { setPath(''); void configure({ path: null }); }}>
-                Clear
-              </Button>
-            ) : null}
           </div>
-        </details>
-      ) : null}
-      {(i.status === 'missing' || i.status === 'error') && i.install ? (
-        <div className="banner info" style={{ marginTop: 6 }}>
-          <div className="banner-body">
+        ) : null}
+        {i.targets && i.targets.length > 0 ? (
+          <details className="list-row-extra">
+            <summary className="subtle">{i.targets.length} targets found in this project</summary>
+            <ul className="list-plain small" style={{ marginTop: 6 }}>
+              {i.targets.map((t) => (
+                <li key={t.id} className="row tight nowrap-row">
+                  <Badge tone="outline">{t.kind}</Badge> <strong>{t.label}</strong>
+                  <span className="mono subtle truncate">
+                    {[t.command, ...t.args].join(' ')} {t.cwd && t.cwd !== '.' ? `(in ${t.cwd})` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {!planned ? (
+          <details className="list-row-extra">
+            <summary className="subtle">Use a custom executable path</summary>
+            <div className="row nowrap-row" style={{ marginTop: 6 }}>
+              <input
+                type="text"
+                className="mono"
+                aria-label={`Custom path for ${i.name}`}
+                placeholder="Path to the executable (optional)"
+                value={path}
+                onChange={(e) => setPath(e.target.value)}
+              />
+              <Button size="sm" onClick={() => void configure({ path: path.trim() || null })} busy={busy === 'configure'}>
+                Save path
+              </Button>
+              {i.configuredPath ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setPath('');
+                    void configure({ path: null });
+                  }}
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </details>
+        ) : null}
+        {(i.status === 'missing' || i.status === 'error') && i.install ? (
+          <div className="stack tight list-row-extra inset-box">
+            <span className="eyebrow">How to install</span>
             <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
               {i.install.instructions}
             </div>
-            <div className="row small" style={{ marginTop: 4 }}>
-              {i.install.license ? <span className="subtle">License: {i.install.license}</span> : null}
+            <div className="row small">
+              {i.install.license ? <span className="subtle">Licence: {i.install.license}</span> : null}
               {i.install.homepage && i.install.homepage.startsWith('https://') ? (
-                <button type="button" className="link" onClick={() => openExternal(i.install?.homepage ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}>
-                  Homepage
+                <button type="button" className="link row tight" onClick={() => openExternal(i.install?.homepage ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}>
+                  Homepage <Icon name="external" size={12} />
                 </button>
+              ) : null}
+              <span className="grow" />
+              {i.install.command ? (
+                <Button size="sm" icon="download" onClick={() => void install()} busy={busy === 'install'} title={[i.install.command.command, ...i.install.command.args].join(' ')}>
+                  Install…
+                </Button>
               ) : null}
             </div>
           </div>
-          {i.install.command ? (
-            <Button size="sm" onClick={() => void install()} busy={busy === 'install'} title={[i.install.command.command, ...i.install.command.args].join(' ')}>
-              Install…
-            </Button>
-          ) : null}
+        ) : null}
+      </div>
+      {!planned ? (
+        <div className="list-row-actions">
+          <Checkbox checked={i.enabled} onChange={(v) => void configure({ enabled: v })} label="Enabled" disabled={busy === 'configure'} />
         </div>
       ) : null}
     </article>

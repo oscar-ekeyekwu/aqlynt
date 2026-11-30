@@ -2,75 +2,92 @@ import type { UpdateChannel, UpdateStatusDTO } from '../../../shared/models';
 import { call, errorMessage, openExternal, useAsync, useEvent } from '../api';
 import { useApp } from '../state';
 import { useRunner, useToast } from '../toast';
-import { SectionHeader } from '../components/SectionHeader';
 import { Button } from '../components/Button';
-import { Badge, StatusBadge } from '../components/Badge';
+import { Badge, Status, StatusBadge } from '../components/Badge';
 import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Spinner';
-import { Field } from '../components/Field';
+import { BrandMark } from '../components/Icon';
+import { CopyButton } from '../components/CopyButton';
+import { SettingRow } from '../components/Panel';
 import { formatBytes, formatDate, formatRelative } from '../format';
 
-export function AboutSection() {
+/** Product identity, runtime versions and local data locations (Settings → About). */
+export function AboutPanel() {
   const { info } = useApp();
   const { run, busy } = useRunner();
-
   const reveal = (target: 'dataDir' | 'logs' | 'skills') => run(`reveal:${target}`, () => call('app.revealPath', { target }));
 
+  const system = [
+    `${info.name} ${info.version}`,
+    `${info.platform} ${info.arch} (${info.installKind})`,
+    `Electron ${info.versions.electron} · Chromium ${info.versions.chrome} · Node ${info.versions.node}`,
+  ].join('\n');
+
   return (
-    <div className="stack">
-      <SectionHeader title="About & updates" />
-      <div className="grid-2">
-        <div className="card">
-          <div className="card-header">
-            <h3>
-              {info.name} {info.version}
-            </h3>
-            {info.packaged ? <Badge tone="success">release</Badge> : <Badge tone="warning">development</Badge>}
+    <div className="stack loose">
+      <div className="row nowrap-row" style={{ gap: 16, alignItems: 'center' }}>
+        <BrandMark size={44} />
+        <div>
+          <div className="row tight" style={{ alignItems: 'baseline' }}>
+            <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em' }}>AQLYNT</span>
+            <span className="mono subtle">{info.version}</span>
+            {info.packaged ? <Badge tone="outline">release</Badge> : <Badge tone="warning">development build</Badge>}
           </div>
-          <dl className="kv">
-            <dt>Platform</dt>
-            <dd>
-              {info.platform} · {info.arch}
-            </dd>
-            <dt>Install type</dt>
-            <dd>{info.installKind}</dd>
-            <dt>Electron</dt>
-            <dd>{info.versions.electron}</dd>
-            <dt>Chromium</dt>
-            <dd>{info.versions.chrome}</dd>
-            <dt>Node.js</dt>
-            <dd>{info.versions.node}</dd>
-            <dt>Credential storage</dt>
-            <dd>
-              {info.credentialStorage.available ? <Badge tone="success">available</Badge> : <Badge tone="danger">unavailable</Badge>}{' '}
-              <span className="subtle">{info.credentialStorage.backend}</span>
-            </dd>
-            <dt>Data directory</dt>
-            <dd className="mono">{info.dataDir}</dd>
-          </dl>
-          <div className="row" style={{ marginTop: 10 }}>
-            <Button size="sm" onClick={() => void reveal('dataDir')} busy={busy === 'reveal:dataDir'}>
-              Open data folder
-            </Button>
-            <Button size="sm" onClick={() => void reveal('logs')} busy={busy === 'reveal:logs'}>
-              Open logs
-            </Button>
-            <Button size="sm" onClick={() => void reveal('skills')} busy={busy === 'reveal:skills'}>
-              Open skills folder
-            </Button>
-          </div>
-          <p className="subtle" style={{ marginTop: 10, marginBottom: 0 }}>
-            Aqlynt is local-first and sends no telemetry. Content leaves this machine only when you use a remote provider or agent.
-          </p>
+          <div className="muted">Intelligence for engineering.</div>
+          <div className="subtle">A product by OICE Technologies Limited</div>
         </div>
-        <UpdatesCard />
       </div>
+
+      <section className="settings-group">
+        <h2>System</h2>
+        <div className="list">
+          <SettingRow label="Platform" description={`${info.platform} · ${info.arch}`}>
+            <span className="subtle">{info.installKind}</span>
+          </SettingRow>
+          <SettingRow label="Runtime" description={`Electron ${info.versions.electron} · Chromium ${info.versions.chrome} · Node.js ${info.versions.node}`}>
+            <CopyButton text={system} label="Copy system details" size="md" />
+          </SettingRow>
+          <SettingRow
+            label="Credential storage"
+            description={info.credentialStorage.available ? `API keys are encrypted by ${info.credentialStorage.backend}.` : `Unavailable (${info.credentialStorage.backend}) — API keys cannot be saved.`}
+          >
+            {info.credentialStorage.available ? <Status tone="success" label="Available" /> : <Status tone="danger" label="Unavailable" />}
+          </SettingRow>
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h2>Local data</h2>
+        <p>Everything AQLYNT records — ledger, snapshots, knowledge, settings — stays in this folder on your machine.</p>
+        <div className="list">
+          <SettingRow label="Data folder" description={<span className="mono">{info.dataDir}</span>}>
+            <Button size="sm" icon="folder" onClick={() => void reveal('dataDir')} busy={busy === 'reveal:dataDir'}>
+              Open
+            </Button>
+          </SettingRow>
+          <SettingRow label="Logs" description="Diagnostic logs. They never contain API keys.">
+            <Button size="sm" icon="folder" onClick={() => void reveal('logs')} busy={busy === 'reveal:logs'}>
+              Open
+            </Button>
+          </SettingRow>
+          <SettingRow label="Skills folder" description="Your own and imported skill playbooks.">
+            <Button size="sm" icon="folder" onClick={() => void reveal('skills')} busy={busy === 'reveal:skills'}>
+              Open
+            </Button>
+          </SettingRow>
+        </div>
+      </section>
+      <p className="subtle" style={{ margin: 0 }}>
+        AQLYNT is local-first and sends no telemetry. Content leaves this machine only when you use a remote provider or agent.
+      </p>
     </div>
   );
 }
 
-function UpdatesCard() {
+/** Update status and actions (Settings → Updates). */
+export function UpdatesPanel() {
   const toast = useToast();
+  const { settings, updateSettings } = useApp();
   const status = useAsync(() => call('updates.status', {}), []);
   const { busy, run } = useRunner();
   useEvent('updates.status', (s) => status.setData(s));
@@ -85,90 +102,108 @@ function UpdatesCard() {
   const setChannel = (channel: UpdateChannel) =>
     run('channel', async () => {
       status.setData(await call('updates.setChannel', { channel }));
+      await updateSettings({ updates: { channel } });
     });
 
   return (
-    <div className="card stack">
-      <div className="card-header">
-        <h3>Updates</h3>
-        {s ? <StatusBadge status={s.state} /> : null}
-      </div>
-      {status.error ? <ErrorBanner message={status.error} onRetry={status.reload} /> : null}
-      {status.loading && !s ? <Loading /> : null}
-      {s ? (
-        <>
-          <dl className="kv">
-            <dt>Current version</dt>
-            <dd>{s.currentVersion}</dd>
-            <dt>Strategy</dt>
-            <dd>
-              <Badge tone={s.strategy === 'auto' ? 'success' : s.strategy === 'notify-only' ? 'info' : 'outline'}>{s.strategy}</Badge>{' '}
-              <span className="small muted">{s.strategyReason}</span>
-            </dd>
-            <dt>Last checked</dt>
-            <dd>{formatRelative(s.lastCheckedAt)}</dd>
-            {s.availableVersion ? (
-              <>
-                <dt>Available</dt>
-                <dd>
-                  <strong>{s.availableVersion}</strong>
-                  {s.releaseDate ? <span className="subtle"> · {formatDate(s.releaseDate)}</span> : null}
-                </dd>
-              </>
-            ) : null}
-          </dl>
-          <Field label="Channel">
-            <select value={s.channel} onChange={(e) => void setChannel(e.target.value as UpdateChannel)} disabled={busy === 'channel'} style={{ maxWidth: 240 }}>
-              <option value="stable">Stable</option>
-              <option value="beta">Beta</option>
-            </select>
-          </Field>
-          {s.error ? <ErrorBanner title="Update error" message={s.error} /> : null}
-          {s.state === 'downloading' && s.progress ? (
-            <div className="stack tight">
-              <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress.percent)}>
-                <span style={{ width: `${Math.max(0, Math.min(100, s.progress.percent))}%` }} />
-              </div>
-              <span className="subtle">
-                {s.progress.percent.toFixed(0)}% · {formatBytes(s.progress.transferred)} of {formatBytes(s.progress.total)} ·{' '}
-                {formatBytes(s.progress.bytesPerSecond)}/s
-              </span>
+    <div className="stack loose">
+      <section className="settings-group">
+        <h2>Version</h2>
+        {status.error ? <ErrorBanner message={status.error} onRetry={status.reload} /> : null}
+        {status.loading && !s ? <Loading /> : null}
+        {s ? (
+          <div className="stack">
+            <div className="list">
+              <SettingRow
+                label={
+                  <span className="row tight">
+                    AQLYNT {s.currentVersion}
+                    <StatusBadge status={s.state === 'not-available' ? 'completed' : s.state} label={s.state === 'not-available' ? 'up to date' : s.state === 'idle' ? 'not checked yet' : s.state.replace(/-/g, ' ')} />
+                  </span>
+                }
+                description={`Last checked ${formatRelative(s.lastCheckedAt)}. ${s.strategyReason}`}
+              >
+                <Button icon="refresh" onClick={() => void act('check')} busy={busy === 'check' || s.state === 'checking'} disabled={s.strategy === 'disabled'}>
+                  Check now
+                </Button>
+              </SettingRow>
+              {s.availableVersion ? (
+                <SettingRow
+                  label={`Version ${s.availableVersion} is available`}
+                  description={s.releaseDate ? `Released ${formatDate(s.releaseDate)}` : undefined}
+                >
+                  {s.state === 'available' && s.strategy === 'auto' ? (
+                    <Button variant="primary" icon="download" onClick={() => void act('download')} busy={busy === 'download'}>
+                      Download
+                    </Button>
+                  ) : null}
+                  {s.state === 'downloaded' ? (
+                    <Button variant="primary" onClick={() => void run('install', () => call('updates.install', {}))} busy={busy === 'install'}>
+                      Restart and install
+                    </Button>
+                  ) : null}
+                  {s.downloadUrl && s.downloadUrl.startsWith('https://') && s.strategy !== 'auto' ? (
+                    <Button icon="external" onClick={() => openExternal(s.downloadUrl ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}>
+                      Download page
+                    </Button>
+                  ) : null}
+                </SettingRow>
+              ) : null}
             </div>
-          ) : null}
-          {s.releaseNotes ? (
-            <details open={s.state === 'available' || s.state === 'downloaded'}>
-              <summary>Release notes</summary>
-              <pre>{s.releaseNotes.replace(/<[^>]+>/g, '')}</pre>
-            </details>
-          ) : null}
-          {s.strategy === 'notify-only' && s.state === 'available' ? (
-            <Banner tone="info" title="Update available">
-              This installation is managed outside Aqlynt ({s.strategyReason}). Install the new version with your package manager or
-              download it manually.
-            </Banner>
-          ) : null}
-          <div className="row">
-            <Button onClick={() => void act('check')} busy={busy === 'check' || s.state === 'checking'} disabled={s.strategy === 'disabled'}>
-              Check for updates
-            </Button>
-            {s.state === 'available' && s.strategy === 'auto' ? (
-              <Button variant="primary" onClick={() => void act('download')} busy={busy === 'download'}>
-                Download {s.availableVersion}
-              </Button>
+            {s.error ? <ErrorBanner title="Update error" message={s.error} /> : null}
+            {s.state === 'downloading' && s.progress ? (
+              <div className="stack tight">
+                <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress.percent)}>
+                  <span style={{ width: `${Math.max(0, Math.min(100, s.progress.percent))}%` }} />
+                </div>
+                <span className="subtle tabular">
+                  {s.progress.percent.toFixed(0)}% · {formatBytes(s.progress.transferred)} of {formatBytes(s.progress.total)} · {formatBytes(s.progress.bytesPerSecond)}/s
+                </span>
+              </div>
             ) : null}
-            {s.state === 'downloaded' ? (
-              <Button variant="primary" onClick={() => void run('install', () => call('updates.install', {}))} busy={busy === 'install'}>
-                Restart and install
-              </Button>
+            {s.strategy === 'notify-only' && s.state === 'available' ? (
+              <Banner tone="info" title="Update available">
+                This installation is managed outside AQLYNT ({s.strategyReason}). Install the new version with your package manager or
+                download it manually.
+              </Banner>
             ) : null}
-            {s.downloadUrl && s.downloadUrl.startsWith('https://') && s.strategy !== 'auto' ? (
-              <Button onClick={() => openExternal(s.downloadUrl ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}>
-                Open download page
-              </Button>
+            {s.releaseNotes ? (
+              <details open={s.state === 'available' || s.state === 'downloaded'}>
+                <summary className="small">Release notes</summary>
+                <pre style={{ marginTop: 8 }}>{s.releaseNotes.replace(/<[^>]+>/g, '')}</pre>
+              </details>
             ) : null}
           </div>
-        </>
-      ) : null}
+        ) : null}
+      </section>
+
+      <section className="settings-group">
+        <h2>Preferences</h2>
+        <div className="list">
+          <SettingRow label="Update channel" description="Beta builds arrive earlier and may contain rough edges.">
+            <select value={s?.channel ?? settings.updates.channel} onChange={(e) => void setChannel(e.target.value as UpdateChannel)} disabled={busy === 'channel'}>
+              <option value="stable">Stable</option>
+              <option value="beta">Beta (pre-release)</option>
+            </select>
+          </SettingRow>
+          <SettingRow label="Check when AQLYNT starts">
+            <input
+              type="checkbox"
+              aria-label="Check for updates when AQLYNT starts"
+              checked={settings.updates.checkOnStartup}
+              onChange={(e) => void updateSettings({ updates: { checkOnStartup: e.target.checked } })}
+            />
+          </SettingRow>
+          <SettingRow label="Download updates automatically" description="Installation always waits for you.">
+            <input
+              type="checkbox"
+              aria-label="Download updates automatically"
+              checked={settings.updates.autoDownload}
+              onChange={(e) => void updateSettings({ updates: { autoDownload: e.target.checked } })}
+            />
+          </SettingRow>
+        </div>
+      </section>
     </div>
   );
 }

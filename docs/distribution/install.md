@@ -17,7 +17,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 ```powershell
 # Windows (PowerShell) — compare with the line for your file in SHA256SUMS.txt
-Get-FileHash -Algorithm SHA256 .\Aqlynt-Setup-0.1.0.exe
+Get-FileHash -Algorithm SHA256 .\AQLYNT-Setup-0.1.0.exe
 ```
 
 Signed releases can also be checked with the OS: right-click → Properties → Digital Signatures (Windows), or `spctl -a -vv /Applications/Aqlynt.app` (macOS). Builds published without signing are marked as unsigned in the release notes.
@@ -26,9 +26,9 @@ Signed releases can also be checked with the OS: right-click → Properties → 
 
 | File | Use |
 |---|---|
-| `Aqlynt-Setup-<version>.exe` | **Recommended.** Per-user installer (no administrator rights). Contains both x64 and ARM64 and installs the right one. Supports in-app updates. |
-| `Aqlynt-<version>-portable.exe` | Runs without installing. Does not self-update — Aqlynt tells you when a new version is available. |
-| `Aqlynt-<version>-x64.msi` | For managed/enterprise deployment (per-machine). Updated by your organisation's tooling; Aqlynt only notifies. |
+| `AQLYNT-Setup-<version>.exe` | **Recommended.** Per-user installer (no administrator rights). Contains both x64 and ARM64 and installs the right one. Supports in-app updates. |
+| `AQLYNT-<version>-portable.exe` | Runs without installing. Does not self-update — Aqlynt tells you when a new version is available. |
+| `AQLYNT-<version>-x64.msi` | For managed/enterprise deployment (per-machine). Updated by your organisation's tooling; Aqlynt only notifies. |
 
 Installer steps: run the setup, choose the install location (default `%LOCALAPPDATA%\Programs\Aqlynt`), finish. If Windows SmartScreen warns about an unsigned or newly signed build, choose "More info" only if you verified the checksum.
 
@@ -36,9 +36,9 @@ Installer steps: run the setup, choose the install location (default `%LOCALAPPD
 
 | File | Use |
 |---|---|
-| `Aqlynt-<version>-arm64.dmg` | Apple Silicon (M-series) Macs. |
-| `Aqlynt-<version>-x64.dmg` | Intel Macs. |
-| `Aqlynt-<version>-<arch>-mac.zip` | Used by the in-app updater; can also be unzipped manually. |
+| `AQLYNT-<version>-arm64.dmg` | Apple Silicon (M-series) Macs. |
+| `AQLYNT-<version>-x64.dmg` | Intel Macs. |
+| `AQLYNT-<version>-<arch>-mac.zip` | Used by the in-app updater; can also be unzipped manually. |
 
 Open the DMG and drag **Aqlynt** to **Applications**. Signed and notarised builds open normally. In-app updates on macOS require a signed build.
 
@@ -46,7 +46,7 @@ Open the DMG and drag **Aqlynt** to **Applications**. Signed and notarised build
 
 | File | Use |
 |---|---|
-| `Aqlynt-<version>-x86_64.AppImage` | Runs on most distributions. Supports in-app updates. `chmod +x Aqlynt-*.AppImage && ./Aqlynt-*.AppImage`. Some distributions need `libfuse2` for AppImages. |
+| `AQLYNT-<version>-x86_64.AppImage` | Runs on most distributions. Supports in-app updates. `chmod +x AQLYNT-*.AppImage && ./AQLYNT-*.AppImage`. Some distributions need `libfuse2` for AppImages. |
 | `aqlynt_<version>_amd64.deb` | Debian, Ubuntu and derivatives: `sudo apt install ./aqlynt_<version>_amd64.deb`. Updates via your package workflow; Aqlynt notifies. |
 | `aqlynt-<version>.x86_64.rpm` | Fedora, RHEL and derivatives: `sudo dnf install ./aqlynt-<version>.x86_64.rpm`. Updates via your package workflow; Aqlynt notifies. |
 

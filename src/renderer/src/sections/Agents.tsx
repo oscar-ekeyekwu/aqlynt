@@ -10,8 +10,14 @@ import { Loading } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { Checkbox, Field } from '../components/Field';
+import { Icon } from '../components/Icon';
+import { Tooltip } from '../components/Tooltip';
+import { Segmented } from '../components/Segmented';
+import { CodeBlock } from '../components/Markdown';
+import { IntegrationsMap } from '../components/IntegrationsMap';
 import { useConfirm } from '../components/Confirm';
 import { envToLines, formatRelative, parseEnvLines, splitLines } from '../format';
+import { useNav } from '../workspace/nav';
 
 const CATEGORIES: TaskCategory[] = [
   'understand',
@@ -27,26 +33,44 @@ const CATEGORIES: TaskCategory[] = [
   'general',
 ];
 
+const AVAILABILITY_LABEL: Record<string, string> = {
+  available: 'Ready',
+  'not-installed': 'Not installed',
+  misconfigured: 'Needs configuration',
+  error: 'Error',
+  checking: 'Checking…',
+  disabled: 'Disabled',
+};
+
 export function AgentsSection() {
+  const { params } = useNav();
   return (
     <div className="stack">
       <SectionHeader
         title="Agents"
-        description="Agent runtimes Aqlynt can drive: external agents over the Agent Client Protocol (ACP) and Aqlynt-native agents running on a configured model provider. Agents and model providers are separate: an ACP agent manages its own model access."
+        description="The agents that do the work. External agents (ACP) are coding CLIs you install separately and run with their own model access. Native agents run inside AQLYNT on a model provider you connect."
       />
-      <AgentList />
+      <IntegrationsMap current="agents" />
+      <AgentList openNewOn={params.action === 'add-agent' ? params.nonce : undefined} />
     </div>
   );
 }
 
+type AgentFilter = 'all' | 'ready' | 'setup';
+
 /** Agent registry list. Used by the Agents section and the onboarding wizard (`compact`). */
-export function AgentList({ compact = false }: { compact?: boolean }) {
+export function AgentList({ compact = false, openNewOn }: { compact?: boolean; openNewOn?: number }) {
   const agents = useAsync(() => call('agents.list', {}), []);
   const [editing, setEditing] = useState<AgentDTO | 'new' | null>(null);
+  const [filter, setFilter] = useState<AgentFilter>('all');
   const { busy, run } = useRunner();
   const { dialog, confirm } = useConfirm();
 
   useEvent('agents.changed', (list) => agents.setData(list));
+
+  useEffect(() => {
+    if (openNewOn !== undefined) setEditing('new');
+  }, [openNewOn]);
 
   const refresh = (agentId?: string) =>
     run(`refresh:${agentId ?? 'all'}`, async () => {
@@ -60,7 +84,12 @@ export function AgentList({ compact = false }: { compact?: boolean }) {
     });
 
   const remove = async (a: AgentDTO) => {
-    const ok = await confirm({ title: `Remove ${a.name}?`, body: <p>This removes the agent definition from Aqlynt. Installed software is not affected.</p>, confirmLabel: 'Remove', danger: true });
+    const ok = await confirm({
+      title: `Remove ${a.name}?`,
+      body: <p>This removes the agent definition from AQLYNT. Installed software is not affected.</p>,
+      confirmLabel: 'Remove agent',
+      danger: true,
+    });
     if (!ok) return;
     await run(`remove:${a.id}`, async () => {
       await call('agents.remove', { agentId: a.id });
@@ -68,58 +97,96 @@ export function AgentList({ compact = false }: { compact?: boolean }) {
     });
   };
 
-  const list = agents.data ?? [];
+  const all = agents.data ?? [];
+  const isReady = (a: AgentDTO) => a.enabled && a.status.availability === 'available';
+  const ready = all.filter(isReady).length;
+  const list = all.filter((a) => (filter === 'ready' ? isReady(a) : filter === 'setup' ? !isReady(a) : true));
 
   return (
     <div className="stack">
       <div className="row between">
-        <span className="subtle">{list.filter((a) => a.status.availability === 'available').length} of {list.length} agents available</span>
+        <Segmented
+          label="Filter agents"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: 'all', label: 'All', count: all.length },
+            { id: 'ready', label: 'Ready', count: ready },
+            { id: 'setup', label: 'Needs setup', count: all.length - ready },
+          ]}
+        />
         <div className="row">
-          {!compact ? <Button onClick={() => setEditing('new')}>Add agent</Button> : null}
-          <Button onClick={() => void refresh()} busy={busy === 'refresh:all'}>
-            Detect agents
-          </Button>
+          {!compact ? (
+            <Button icon="plus" onClick={() => setEditing('new')}>
+              Add agent
+            </Button>
+          ) : null}
+          <Tooltip label="Re-run detection (version checks only — nothing with side effects is executed)">
+            <Button icon="refresh" onClick={() => void refresh()} busy={busy === 'refresh:all'}>
+              Detect agents
+            </Button>
+          </Tooltip>
         </div>
       </div>
       {agents.error ? <ErrorBanner message={agents.error} onRetry={agents.reload} /> : null}
       {agents.loading && !agents.data ? <Loading label="Detecting agents…" /> : null}
-      {!agents.loading && list.length === 0 ? <EmptyState title="No agents registered" /> : null}
-      {list.map((a) => (
-        <article key={a.id} className="card tight">
-          <div className="row between">
-            <div className="row">
-              <strong>{a.name}</strong>
-              <Badge tone="outline">{a.runtime === 'acp' ? 'ACP' : 'native'}</Badge>
-              <LocalityBadge locality={a.profile.locality} />
-              <StatusBadge status={a.enabled ? a.status.availability : 'disabled'} />
-              {a.status.version ? <span className="subtle">v{a.status.version}</span> : null}
-              {a.source === 'user' ? <Badge tone="accent">custom</Badge> : null}
-            </div>
-            <div className="row">
-              <Checkbox checked={a.enabled} onChange={(v) => void setEnabled(a, v)} label="Enabled" disabled={busy === `enable:${a.id}`} />
-              <Button size="sm" onClick={() => void refresh(a.id)} busy={busy === `refresh:${a.id}`}>
-                Check
-              </Button>
-              {!compact ? (
-                <Button size="sm" onClick={() => setEditing(a)}>
-                  {a.source === 'user' ? 'Edit' : 'Customize'}
-                </Button>
-              ) : null}
-              {a.source === 'user' && !compact ? (
-                <Button size="sm" variant="ghost" onClick={() => void remove(a)}>
-                  Remove
-                </Button>
-              ) : null}
-            </div>
-          </div>
-          <p className="small muted" style={{ margin: '6px 0' }}>
-            {a.description}
-          </p>
-          {a.status.detail ? <div className="small">{a.status.detail}</div> : null}
-          {a.status.availability === 'not-installed' && a.install ? <InstallHelp agent={a} /> : null}
-          {!compact ? <AgentDetails agent={a} /> : null}
-        </article>
-      ))}
+      {!agents.loading && all.length === 0 ? <EmptyState icon="cpu" title="No agents registered" /> : null}
+      {!agents.loading && all.length > 0 && list.length === 0 ? (
+        <EmptyState plain title={filter === 'ready' ? 'No agent is ready yet' : 'Every agent is ready'}>
+          {filter === 'ready' ? 'Install an external agent below, or connect a model provider to use the native agent.' : null}
+        </EmptyState>
+      ) : null}
+      {list.length > 0 ? (
+        <div className="list">
+          {list.map((a) => {
+            const availability = a.enabled ? a.status.availability : 'disabled';
+            return (
+              <article key={a.id} className="list-row">
+                <span className="list-row-lead">
+                  <Icon name="cpu" size={15} />
+                </span>
+                <div className="list-row-main">
+                  <div className="list-row-title">
+                    <strong>{a.name}</strong>
+                    <Badge tone="outline">{a.runtime === 'acp' ? 'External · ACP' : 'Native'}</Badge>
+                    <LocalityBadge locality={a.profile.locality} />
+                    {a.source === 'user' ? <Badge tone="accent">custom</Badge> : null}
+                  </div>
+                  <div className="list-row-meta">
+                    <StatusBadge status={availability} label={AVAILABILITY_LABEL[availability] ?? availability} />
+                    {a.status.version ? <span>v{a.status.version}</span> : null}
+                    {a.native ? <span className="mono">{a.native.model}</span> : null}
+                    {a.status.activeSessions > 0 ? <span>{a.status.activeSessions} active session(s)</span> : null}
+                    {a.status.lastCheckedAt ? <span>checked {formatRelative(a.status.lastCheckedAt)}</span> : null}
+                  </div>
+                  <p className="list-row-desc" style={{ marginTop: 4 }}>
+                    {a.description}
+                  </p>
+                  {a.status.detail ? <div className="small muted">{a.status.detail}</div> : null}
+                  {a.status.availability === 'not-installed' && a.install ? <InstallHelp agent={a} /> : null}
+                  {!compact ? <AgentDetails agent={a} /> : null}
+                </div>
+                <div className="list-row-actions">
+                  <Checkbox checked={a.enabled} onChange={(v) => void setEnabled(a, v)} label="Enabled" disabled={busy === `enable:${a.id}`} />
+                  <Tooltip label="Check this agent again">
+                    <Button size="sm" icon="refresh" iconOnly aria-label={`Check ${a.name}`} onClick={() => void refresh(a.id)} busy={busy === `refresh:${a.id}`} />
+                  </Tooltip>
+                  {!compact ? (
+                    <Button size="sm" icon="edit" onClick={() => setEditing(a)}>
+                      {a.source === 'user' ? 'Edit' : 'Customize'}
+                    </Button>
+                  ) : null}
+                  {a.source === 'user' && !compact ? (
+                    <Tooltip label="Remove this agent definition">
+                      <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label={`Remove ${a.name}`} onClick={() => void remove(a)} />
+                    </Tooltip>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
       {editing ? (
         <AgentEditor
           agent={editing === 'new' ? null : editing}
@@ -143,27 +210,20 @@ function InstallHelp({ agent }: { agent: AgentDTO }) {
   const install = agent.install;
   if (!install) return null;
   return (
-    <div className="banner info" style={{ marginTop: 6 }}>
-      <div className="banner-body">
-        <strong>Not installed</strong>
-        <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
-          {install.instructions}
-        </div>
-        {install.command ? (
-          <pre style={{ marginTop: 6 }}>{[install.command.command, ...install.command.args].join(' ')}</pre>
+    <div className="stack tight list-row-extra inset-box">
+      <span className="eyebrow">How to install</span>
+      <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
+        {install.instructions}
+      </div>
+      {install.command ? <CodeBlock code={[install.command.command, ...install.command.args].join(' ')} lang="shell" terminal /> : null}
+      <div className="row small">
+        {install.license ? <span className="subtle">Licence: {install.license}</span> : null}
+        {install.homepage && install.homepage.startsWith('https://') ? (
+          <button type="button" className="link row tight" onClick={() => openExternal(install.homepage ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}>
+            Homepage <Icon name="external" size={12} />
+          </button>
         ) : null}
-        <div className="row small" style={{ marginTop: 6 }}>
-          {install.license ? <span className="subtle">License: {install.license}</span> : null}
-          {install.homepage && install.homepage.startsWith('https://') ? (
-            <button
-              type="button"
-              className="link"
-              onClick={() => openExternal(install.homepage ?? '').catch((e: unknown) => toast('error', errorMessage(e)))}
-            >
-              Homepage
-            </button>
-          ) : null}
-        </div>
+        <span className="subtle">AQLYNT never installs third-party software without asking.</span>
       </div>
     </div>
   );
@@ -172,9 +232,9 @@ function InstallHelp({ agent }: { agent: AgentDTO }) {
 function AgentDetails({ agent }: { agent: AgentDTO }) {
   const n = agent.status.negotiated;
   return (
-    <details style={{ marginTop: 6 }}>
+    <details className="list-row-extra">
       <summary className="subtle">
-        Details{agent.status.lastCheckedAt ? ` · checked ${formatRelative(agent.status.lastCheckedAt)}` : ''}
+        Capabilities & runtime
       </summary>
       <div className="grid-2" style={{ marginTop: 8 }}>
         <div>
@@ -352,7 +412,7 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
           <Field label="Runtime">
             <select value={runtime} onChange={(e) => setRuntime(e.target.value as 'acp' | 'native')} disabled={agent !== null && !isBuiltin}>
               <option value="acp">ACP agent (external process)</option>
-              <option value="native">Aqlynt-native agent (model provider)</option>
+              <option value="native">AQLYNT-native agent (model provider)</option>
             </select>
           </Field>
         </div>

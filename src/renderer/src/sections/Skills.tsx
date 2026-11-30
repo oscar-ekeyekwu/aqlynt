@@ -11,6 +11,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { Field } from '../components/Field';
 import { useConfirm } from '../components/Confirm';
+import { Icon } from '../components/Icon';
 import { useNav } from '../workspace/nav';
 import { useApp } from '../state';
 
@@ -56,11 +57,11 @@ export function SkillsSection() {
     <div className="stack">
       <SectionHeader
         title="Engineering skills"
-        description="Reusable, provider-independent playbooks. Each skill defines its objective, required context, tools, steps, expected outputs and verification criteria."
+        description="Reusable engineering playbooks — understanding a codebase, reviewing code, investigating a bug and more. Run one and its steps, tools and verification criteria are attached to your instruction, whichever agent you use."
         actions={
           <>
-            <Button onClick={() => setImportOpen(true)}>Import…</Button>
-            <Button onClick={() => void reload()} busy={busy === 'reload'}>
+            <Button icon="download" onClick={() => setImportOpen(true)}>Import…</Button>
+            <Button icon="refresh" onClick={() => void reload()} busy={busy === 'reload'}>
               Reload
             </Button>
           </>
@@ -78,43 +79,52 @@ export function SkillsSection() {
           </ul>
         </Banner>
       ) : null}
-      <input type="search" aria-label="Filter skills" placeholder="Filter skills…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-      {skills.loading && !skills.data ? <Loading /> : null}
-      {!skills.loading && list.length === 0 ? <EmptyState title="No skills found" /> : null}
-      <div className="grid-2">
-        {list.map((s) => (
-          <article key={s.id} className="card tight" style={{ borderColor: selectedId === s.id ? 'var(--accent)' : undefined }}>
-            <div className="row between">
-              <strong>{s.name}</strong>
-              <div className="row">
-                <Badge tone={SOURCE_TONE[s.source]}>{s.source}</Badge>
-                {s.overridden ? <Badge tone="outline">overrides builtin</Badge> : null}
-                <Badge tone="outline">v{s.version}</Badge>
-              </div>
-            </div>
-            <p className="small muted" style={{ margin: '6px 0' }}>
-              {s.description}
-            </p>
-            <div className="row small">
-              <Badge tone="accent">{s.category}</Badge>
-              {s.missingTools.length > 0 ? <Badge tone="warning">missing: {s.missingTools.join(', ')}</Badge> : null}
-            </div>
-            <div className="row" style={{ marginTop: 8 }}>
-              <Button size="sm" onClick={() => setSelectedId(s.id)}>
-                Details
-              </Button>
-              <Button size="sm" variant="primary" disabled={!projectId} onClick={() => navigate('sessions', { skillId: s.id })}>
-                Run in session
-              </Button>
-              {s.source !== 'builtin' ? (
-                <Button size="sm" variant="ghost" onClick={() => void remove(s)}>
-                  Remove
-                </Button>
-              ) : null}
-            </div>
-          </article>
-        ))}
+      <div className="row nowrap-row" style={{ position: 'relative' }}>
+        <Icon name="search" size={14} className="muted" />
+        <input type="search" aria-label="Filter skills" placeholder="Filter by name, purpose or category…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
+      {skills.loading && !skills.data ? <Loading /> : null}
+      {!skills.loading && list.length === 0 ? <EmptyState icon="book" title="No skills found" /> : null}
+      {list.length > 0 ? (
+        <div className="list">
+          {list.map((s) => (
+            <article key={s.id} className="list-row">
+              <span className="list-row-lead">
+                <Icon name="book" size={15} />
+              </span>
+              <div className="list-row-main">
+                <div className="list-row-title">
+                  <strong>{s.name}</strong>
+                  <Badge tone="outline">{s.category}</Badge>
+                  {s.source !== 'builtin' ? <Badge tone={SOURCE_TONE[s.source]}>{s.source}</Badge> : null}
+                  {s.overridden ? <Badge tone="outline">overrides built-in</Badge> : null}
+                  <span className="subtle mono">v{s.version}</span>
+                </div>
+                <p className="list-row-desc">{s.description}</p>
+                {s.missingTools.length > 0 ? (
+                  <div className="list-row-meta">
+                    <span className="ink-warning row tight">
+                      <Icon name="alertTriangle" size={12} />
+                      Some steps need tools that are not available: {s.missingTools.join(', ')}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="list-row-actions">
+                <Button size="sm" onClick={() => setSelectedId(s.id)}>
+                  Details
+                </Button>
+                <Button size="sm" variant="primary" icon="play" disabled={!projectId} title={projectId ? undefined : 'Add a project first'} onClick={() => navigate('sessions', { skillId: s.id })}>
+                  Run
+                </Button>
+                {s.source !== 'builtin' ? (
+                  <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label={`Remove ${s.name}`} onClick={() => void remove(s)} />
+                ) : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
       {selectedId ? <SkillDetail id={selectedId} onClose={() => setSelectedId(null)} /> : null}
       <ImportSkillModal open={importOpen} onClose={() => setImportOpen(false)} onImported={() => skills.reload()} />
       {dialog}
@@ -228,7 +238,7 @@ function ImportSkillModal({ open, onClose, onImported }: { open: boolean; onClos
     >
       <div className="stack">
         <p className="small muted">
-          A skill is a folder with a <code>SKILL.md</code> file. It is validated and copied into Aqlynt&apos;s skills directory.
+          A skill is a folder with a <code>SKILL.md</code> file. It is validated and copied into AQLYNT&apos;s skills directory.
           Community skills are text playbooks; they cannot run code by themselves and every tool they use still goes
           through your permissions.
         </p>

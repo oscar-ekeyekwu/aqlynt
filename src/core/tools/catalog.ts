@@ -506,7 +506,7 @@ export function createToolCatalog(): EngineeringTool[] {
         audit.notes = { changeId: proposal.id };
         const files = proposal.files.map((f) => ({ path: f.path, kind: f.kind, additions: f.additions, deletions: f.deletions }));
         if (ctx.proposalOnly || i.apply === false) {
-          return { changeId: proposal.id, status: 'pending', files, message: 'Proposal recorded; it will be applied only if the user approves it in Aqlynt.' };
+          return { changeId: proposal.id, status: 'pending', files, message: 'Proposal recorded; it will be applied only if the user approves it in AQLYNT.' };
         }
         const combined = proposal.diffs.map((d) => d.diff).join('\n');
         try {
@@ -526,7 +526,7 @@ export function createToolCatalog(): EngineeringTool[] {
           return { changeId: proposal.id, status: 'rejected', files, reason: (err as Error).message };
         }
         const applied = await s.changes.apply(ctx.projectId, proposal.id, ctx.actor);
-        return { changeId: applied.id, status: applied.status, files, message: 'Applied. The user can revert this change from Aqlynt.' };
+        return { changeId: applied.id, status: applied.status, files, message: 'Applied. The user can revert this change from AQLYNT.' };
       },
     }),
     defineTool({
@@ -627,7 +627,7 @@ export function createToolCatalog(): EngineeringTool[] {
     defineTool({
       name: 'list_skills',
       title: 'List skills',
-      description: 'Engineering playbooks available in Aqlynt (understand a project, review code, investigate a bug, …).',
+      description: 'Engineering playbooks available in AQLYNT (understand a project, review code, investigate a bug, …).',
       category: 'skills',
       capability: 'project.read',
       readOnly: true,

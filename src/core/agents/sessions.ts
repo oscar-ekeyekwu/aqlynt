@@ -162,7 +162,7 @@ export class SessionManager {
         actor,
         sessionId,
         title: `Start ${agent.name} on ${project.name}`,
-        detail: agent.runtime === 'acp' ? `Launches the external agent process \`${agent.launch?.command} ${agent.launch?.args.join(' ') ?? ''}\` in ${project.rootPath}.` : `Runs Aqlynt's native agent loop with ${agent.native?.model}.`,
+        detail: agent.runtime === 'acp' ? `Launches the external agent process \`${agent.launch?.command} ${agent.launch?.args.join(' ') ?? ''}\` in ${project.rootPath}.` : `Runs AQLYNT's native agent loop with ${agent.native?.model}.`,
       });
       await this.deps.guard.authorize({
         projectId: project.id,
@@ -172,7 +172,7 @@ export class SessionManager {
         destinationLocal: !remote,
         grantKey: `provider:${agent.id}`,
         title: `Share project content with ${agent.name}`,
-        detail: `Prompts, and any project content the agent reads, will be sent to ${agent.vendor ?? provider?.name ?? agent.name}${remote ? ' over the internet' : ''}. ${agent.runtime === 'acp' ? 'The agent runs as your user and may also use its own tools; Aqlynt records what flows through the protocol and checkpoints the project before every turn.' : 'Every tool call is mediated by Aqlynt.'}`,
+        detail: `Prompts, and any project content the agent reads, will be sent to ${agent.vendor ?? provider?.name ?? agent.name}${remote ? ' over the internet' : ''}. ${agent.runtime === 'acp' ? 'The agent runs as your user and may also use its own tools; AQLYNT records what flows through the protocol and checkpoints the project before every turn.' : 'Every tool call is mediated by AQLYNT.'}`,
       });
     }
 
@@ -226,7 +226,7 @@ export class SessionManager {
             ],
           });
         } else {
-          emit({ type: 'notice', id: newId('evt'), level: 'warning', text: 'The Aqlynt MCP bridge is not running; the agent will not have Aqlynt tools.', ts: nowIso() });
+          emit({ type: 'notice', id: newId('evt'), level: 'warning', text: 'The AQLYNT MCP bridge is not running; the agent will not have AQLYNT tools.', ts: nowIso() });
         }
         for (const s of (await this.deps.externalMcpServers()).filter((x) => x.enabled && x.shareWithAgents)) {
           if (s.transport === 'stdio' && s.command) {

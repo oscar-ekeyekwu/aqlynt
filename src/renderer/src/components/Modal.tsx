@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './Icon';
 
 export interface ModalProps {
   open: boolean;
@@ -71,8 +72,8 @@ export function Modal({ open, title, onClose, children, footer, wide = false, in
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           {onClose ? (
-            <button type="button" className="btn ghost sm" onClick={onClose} aria-label="Close dialog">
-              ✕
+            <button type="button" className="btn ghost sm icon-only" onClick={onClose} aria-label="Close dialog">
+              <Icon name="x" size={15} />
             </button>
           ) : null}
         </div>

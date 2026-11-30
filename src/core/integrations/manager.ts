@@ -62,6 +62,6 @@ export class IntegrationManager {
       if (!ok) this.logger.warn('Integration install failed', { id, exitCode: result.exitCode });
       this.notify(ok ? { level: 'success', message: `${def.name} installed and verified.` } : { level: 'error', message: `Installing ${def.name} failed (exit ${result.exitCode ?? 'n/a'}). See the ledger for output.` });
     })();
-    return { started: true, message: `Installing ${def.name}… Aqlynt will re-detect it when the installer finishes.` };
+    return { started: true, message: `Installing ${def.name}… AQLYNT will re-detect it when the installer finishes.` };
   }
 }

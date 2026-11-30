@@ -1,8 +1,8 @@
 {
   "name": "aqlynt",
-  "productName": "Aqlynt",
+  "productName": "AQLYNT",
   "version": "0.1.0",
-  "description": "Aqlynt — an agent-first, local-first engineering environment.",
+  "description": "AQLYNT — an agent-first, local-first engineering environment.",
   "author": {
     "name": "Oscar Ekeyekwu",
     "email": "oscarekeyekwu@gmail.com"
@@ -38,7 +38,7 @@
     "release:checksums": "node scripts/checksums.mjs dist",
     "release:verify": "node scripts/verify-artifacts.mjs dist",
     "licenses": "node scripts/list-licenses.mjs",
-    "icon": "node scripts/generate-icon.mjs"
+    "brand": "node scripts/generate-brand.mjs"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.0",
@@ -50,6 +50,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

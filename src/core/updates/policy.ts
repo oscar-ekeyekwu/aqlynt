@@ -45,12 +45,12 @@ export function updateStrategy(kind: InstallKind): { strategy: UpdateStrategy; r
       return { strategy: 'auto', reason: 'AppImage: the image is replaced in place when you choose to install.' };
     case 'deb':
     case 'rpm':
-      return { strategy: 'notify-only', reason: 'Installed with your system package manager — update through it (Aqlynt only notifies you).' };
+      return { strategy: 'notify-only', reason: 'Installed with your system package manager — update through it (AQLYNT only notifies you).' };
     case 'portable':
       return { strategy: 'notify-only', reason: 'Portable build — download the new version manually.' };
     case 'msi':
       return { strategy: 'notify-only', reason: 'Managed (MSI) deployment — updates are rolled out by your administrator.' };
     default:
-      return { strategy: 'notify-only', reason: 'Unknown installation type — Aqlynt will only notify you about updates.' };
+      return { strategy: 'notify-only', reason: 'Unknown installation type — AQLYNT will only notify you about updates.' };
   }
 }

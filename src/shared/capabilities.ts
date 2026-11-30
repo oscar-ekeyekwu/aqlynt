@@ -69,7 +69,7 @@ export const CAPABILITIES: Record<CapabilityId, CapabilityInfo> = {
   'git.write': {
     id: 'git.write',
     label: 'Git checkpoints and restore',
-    description: 'Create Aqlynt checkpoint refs and restore working-tree files from checkpoints.',
+    description: 'Create AQLYNT checkpoint refs and restore working-tree files from checkpoints.',
     risk: 'medium',
     allowedDecisions: ['allow', 'ask', 'deny'],
   },
@@ -111,14 +111,14 @@ export const CAPABILITIES: Record<CapabilityId, CapabilityInfo> = {
   'knowledge.write': {
     id: 'knowledge.write',
     label: 'Record project knowledge',
-    description: 'Store findings in Aqlynt project memory (agents may only record hypotheses).',
+    description: 'Store findings in AQLYNT project memory (agents may only record hypotheses).',
     risk: 'low',
     allowedDecisions: ['allow', 'ask', 'deny'],
   },
   'agent.session': {
     id: 'agent.session',
     label: 'Start agent sessions',
-    description: 'Launch an external agent process or Aqlynt-native agent against this project.',
+    description: 'Launch an external agent process or AQLYNT-native agent against this project.',
     risk: 'medium',
     allowedDecisions: ['allow', 'ask', 'deny'],
   },

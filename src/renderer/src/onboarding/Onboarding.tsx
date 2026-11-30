@@ -7,24 +7,30 @@ import { useApp } from '../state';
 import { useRunner, useToast } from '../toast';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
+import { Kbd } from '../components/Kbd';
 import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Checkbox } from '../components/Field';
+import { Brand, Icon } from '../components/Icon';
+import type { IconName } from '../components/Icon';
 import { ProviderManager } from '../sections/Providers';
 import { AgentList } from '../sections/Agents';
 import { McpPanel } from '../sections/Mcp';
 import { PermissionsEditor } from '../sections/Permissions';
 import { SecuritySettings } from '../sections/Settings';
+import { HowItWorks } from '../sections/Overview';
 
 const STEP_META: Record<OnboardingStep, { title: string; optional: boolean }> = {
   welcome: { title: 'Welcome', optional: false },
   project: { title: 'Project folder', optional: true },
   providers: { title: 'Model providers', optional: true },
   agents: { title: 'Agents', optional: true },
-  mcp: { title: 'MCP integration', optional: true },
-  permissions: { title: 'Project permissions', optional: true },
-  security: { title: 'Execution security', optional: true },
+  mcp: { title: 'Tools (MCP)', optional: true },
+  permissions: { title: 'Permissions', optional: true },
+  security: { title: 'Privacy & execution', optional: true },
   workspace: { title: 'Enter workspace', optional: false },
 };
+
+const pad = (n: number) => String(n).padStart(2, '0');
 
 export function Onboarding() {
   const { onboarding, setOnboarding } = useApp();
@@ -40,6 +46,10 @@ export function Onboarding() {
   const step = ONBOARDING_STEPS[index] ?? 'welcome';
   const meta = STEP_META[step];
   const isLast = index === ONBOARDING_STEPS.length - 1;
+
+  useEffect(() => {
+    document.querySelector('.ob-body')?.scrollTo({ top: 0 });
+  }, [index]);
 
   const mark = async (s: OnboardingStep, status: OnboardingStepStatus) => {
     const next = await call('onboarding.update', { step: s, status });
@@ -78,57 +88,48 @@ export function Onboarding() {
   };
 
   return (
-    <div className="onboarding">
-      <nav className="onboarding-steps" aria-label="Setup steps">
-        <div className="sidebar-brand" style={{ padding: '0 6px 14px' }}>
-          <span className="brand-mark" aria-hidden="true">
-            A
-          </span>
-          Aqlynt setup
-        </div>
-        {ONBOARDING_STEPS.map((s, i) => {
-          const status = onboarding.steps[s];
-          return (
-            <button
-              key={s}
-              type="button"
-              className={`onboarding-step ${i === index ? 'current' : ''}`}
-              aria-current={i === index ? 'step' : undefined}
-              onClick={() => setIndex(i)}
-            >
-              <span className={`step-dot ${status}`} aria-hidden="true">
-                {status === 'completed' ? '✓' : i + 1}
-              </span>
-              <span className="grow">{STEP_META[s].title}</span>
-              {status === 'skipped' ? <span className="subtle">skipped</span> : null}
-            </button>
-          );
-        })}
-        <div className="grow" />
-        <p className="subtle" style={{ padding: '0 6px' }}>
-          Optional steps can be skipped and completed later from the workspace.
+    <div className="ob">
+      <nav className="ob-rail" aria-label="Setup steps">
+        <Brand size={24} />
+        <ol className="ob-steps">
+          {ONBOARDING_STEPS.map((s, i) => {
+            const status = onboarding.steps[s];
+            return (
+              <li key={s}>
+                <button type="button" className={`ob-step ${status}`} aria-current={i === index ? 'step' : undefined} onClick={() => setIndex(i)}>
+                  <span className="ob-step-num" aria-hidden="true">
+                    {status === 'completed' ? <Icon name="check" size={12} strokeWidth={2.4} /> : pad(i + 1)}
+                  </span>
+                  <span className="grow">{STEP_META[s].title}</span>
+                  {status === 'skipped' ? <span className="tag">skipped</span> : STEP_META[s].optional && i === index ? <span className="tag">optional</span> : null}
+                  <span className="sr-only">{status === 'completed' ? ' (done)' : status === 'skipped' ? ' (skipped)' : ''}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <span className="grow" />
+        <p className="subtle" style={{ padding: '0 8px', margin: 0 }}>
+          Everything after the welcome is optional. You can finish any step later from the workspace or Settings.
         </p>
       </nav>
-      <div className="onboarding-main">
-        <div className="onboarding-body">
-          <div className="inner stack">
-            <div>
-              <span className="subtle">
-                Step {index + 1} of {ONBOARDING_STEPS.length}
-                {meta.optional ? ' · optional' : ''}
-              </span>
-              <div className="progress" style={{ marginTop: 6 }} aria-hidden="true">
-                <span style={{ width: `${((index + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
-              </div>
-            </div>
-            <StepContent step={step} onSkipAll={() => void skipAll()} skipBusy={busy} />
+      <div className="ob-main">
+        <div className="ob-progress" aria-hidden="true">
+          <span style={{ width: `${((index + 1) / ONBOARDING_STEPS.length) * 100}%` }} />
+        </div>
+        <div className="ob-body">
+          <div className="inner">
+            <StepContent step={step} index={index} onSkipAll={() => void skipAll()} skipBusy={busy} />
           </div>
         </div>
-        <footer className="onboarding-footer">
-          <Button onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0 || busy}>
+        <footer className="ob-footer">
+          <Button icon="chevronLeft" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0 || busy}>
             Back
           </Button>
           <div className="row">
+            <span className="subtle">
+              Step {index + 1} of {ONBOARDING_STEPS.length}
+            </span>
             {meta.optional ? (
               <Button variant="ghost" onClick={() => void advance('skipped')} disabled={busy}>
                 Skip for now
@@ -136,6 +137,7 @@ export function Onboarding() {
             ) : null}
             <Button variant="primary" onClick={() => void advance('completed')} busy={busy}>
               {isLast ? 'Enter workspace' : step === 'welcome' ? 'Get started' : 'Continue'}
+              {isLast ? null : <Icon name="arrowRight" size={15} />}
             </Button>
           </div>
         </footer>
@@ -144,17 +146,23 @@ export function Onboarding() {
   );
 }
 
-function StepContent({ step, onSkipAll, skipBusy }: { step: OnboardingStep; onSkipAll: () => void; skipBusy: boolean }) {
+function StepContent({ step, index, onSkipAll, skipBusy }: { step: OnboardingStep; index: number; onSkipAll: () => void; skipBusy: boolean }) {
+  const eyebrow = `Step ${pad(index + 1)} · ${STEP_META[step].optional ? 'Optional' : 'Required'}`;
   switch (step) {
     case 'welcome':
       return <WelcomeStep onSkipAll={onSkipAll} skipBusy={skipBusy} />;
     case 'project':
-      return <ProjectStep />;
+      return <ProjectStep eyebrow={eyebrow} />;
     case 'providers':
       return (
         <StepFrame
-          title="Connect model providers"
-          intro="Providers power Aqlynt-native agents. They are optional: ACP agents such as coding CLIs bring their own model access. Local providers (e.g. Ollama) keep everything on this machine."
+          eyebrow={eyebrow}
+          title="Connect a model provider"
+          intro="Providers are model APIs — Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint, or a local Ollama. AQLYNT runs its own native agent on them."
+          why={{
+            title: 'Do I need one?',
+            text: 'Only if you want the native agent. External coding agents (next step) bring their own model access. Local providers such as Ollama keep everything on this machine.',
+          }}
         >
           <ProviderManager />
         </StepFrame>
@@ -162,8 +170,13 @@ function StepContent({ step, onSkipAll, skipBusy }: { step: OnboardingStep; onSk
     case 'agents':
       return (
         <StepFrame
-          title="Discover agents"
-          intro="Aqlynt detects coding agents that speak the Agent Client Protocol. Agents that are not installed show how to install them — Aqlynt never installs third-party software without your approval."
+          eyebrow={eyebrow}
+          title="Find your coding agents"
+          intro="AQLYNT detects coding agents that speak the Agent Client Protocol (ACP). Ready agents can be used straight away; the rest show how to install them."
+          why={{
+            title: 'What does detection do?',
+            text: 'It only runs version checks. AQLYNT never installs third-party software without your explicit approval.',
+          }}
         >
           <AgentList compact />
         </StepFrame>
@@ -171,33 +184,69 @@ function StepContent({ step, onSkipAll, skipBusy }: { step: OnboardingStep; onSk
     case 'mcp':
       return (
         <StepFrame
-          title="MCP integration"
-          intro="Aqlynt's MCP server gives agents controlled engineering tools: project inspection, search, Git, navigation, tests, builds and approved file changes. Each tool is permission-checked and audited."
+          eyebrow={eyebrow}
+          title="The tools agents get"
+          intro="Every agent AQLYNT starts receives a controlled set of engineering tools over MCP: inspect and search the project, Git, tests, builds, and proposing file changes."
+          why={{
+            title: 'Why controlled tools?',
+            text: 'Agents never get an unrestricted shell or filesystem. Each tool has a schema, a permission check, and a record in the ledger — so you can see and undo what happened.',
+          }}
         >
           <McpPanel compact />
         </StepFrame>
       );
     case 'permissions':
-      return <PermissionsStep />;
+      return <PermissionsStep eyebrow={eyebrow} />;
     case 'security':
       return (
-        <StepFrame title="Execution security" intro="Choose how commands run, when checkpoints are taken, and what may leave this machine.">
+        <StepFrame
+          eyebrow={eyebrow}
+          title="Privacy and execution"
+          intro="Choose when project content may leave this machine, how commands are limited, and how updates arrive."
+          why={{
+            title: 'Why it matters',
+            text: 'Remote providers and agents receive what they read from your project. These settings decide when AQLYNT asks first. You can change them any time in Settings.',
+          }}
+        >
           <SecuritySettings />
         </StepFrame>
       );
     case 'workspace':
-      return <SummaryStep />;
+      return <SummaryStep eyebrow={eyebrow} />;
     default:
       return null;
   }
 }
 
-function StepFrame({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+function StepFrame({
+  eyebrow,
+  title,
+  intro,
+  why,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  intro: string;
+  why?: { title: string; text: string };
+  children: ReactNode;
+}) {
   return (
     <div className="stack">
       <div>
-        <h1>{title}</h1>
-        <p className="muted">{intro}</p>
+        <span className="eyebrow">{eyebrow}</span>
+        <h1 className="ob-title">{title}</h1>
+        <p className="ob-intro" style={{ marginBottom: why ? 16 : undefined }}>
+          {intro}
+        </p>
+        {why ? (
+          <div className="why" style={{ marginBottom: 20 }}>
+            <Icon name="info" size={16} />
+            <span>
+              <strong>{why.title}</strong> {why.text}
+            </span>
+          </div>
+        ) : null}
       </div>
       {children}
     </div>
@@ -206,52 +255,52 @@ function StepFrame({ title, intro, children }: { title: string; intro: string; c
 
 function WelcomeStep({ onSkipAll, skipBusy }: { onSkipAll: () => void; skipBusy: boolean }) {
   const { info } = useApp();
+  const principles: Array<{ icon: IconName; title: string; text: string }> = [
+    { icon: 'shieldCheck', title: 'You stay in control', text: 'Granular permissions, explicit approvals, checkpoints and one-step revert for every applied change.' },
+    { icon: 'layers', title: 'Any agent, any model', text: 'Use the coding agents and model providers you prefer, side by side, routed by measured results.' },
+    { icon: 'lock', title: 'Local-first', text: 'Indexing, project memory, Git and tools run here. AQLYNT tells you whenever content would leave this machine.' },
+    { icon: 'ledger', title: 'Verifiable', text: 'A tamper-evident ledger records every operation. No telemetry; credentials are protected by your OS.' },
+  ];
   return (
-    <div className="stack">
+    <div className="stack loose">
       <div>
-        <h1>Welcome to Aqlynt</h1>
-        <p className="muted">
-          An agent-first engineering environment. Bring the coding agents and models you prefer; Aqlynt gives them controlled
-          tools, keeps a verifiable record of everything they do, and makes every change reversible.
+        <span className="eyebrow">Welcome to AQLYNT</span>
+        <h1 className="ob-title" style={{ fontSize: 40 }}>
+          Intelligence for engineering.
+        </h1>
+        <p className="ob-intro">
+          AQLYNT is an engineering workspace where AI agents, tools and your own judgement work together. Agents do the work through
+          controlled tools; you approve what matters, review every change, and can trace or undo anything they did.
         </p>
       </div>
-      <div className="feature-list">
-        <div className="card tight">
-          <strong>Agent-first</strong>
-          <p className="small muted">Drive ACP agents and Aqlynt-native agents side by side, with routing based on measured results.</p>
-        </div>
-        <div className="card tight">
-          <strong>Local-first</strong>
-          <p className="small muted">
-            Indexing, project memory, Git and tools run on this machine. Nothing leaves it unless you use a remote provider or agent —
-            and Aqlynt tells you when that happens.
-          </p>
-        </div>
-        <div className="card tight">
-          <strong>You stay in control</strong>
-          <p className="small muted">Granular permissions, explicit approvals, checkpoints and one-click revert for every applied change.</p>
-        </div>
-        <div className="card tight">
-          <strong>No telemetry</strong>
-          <p className="small muted">Aqlynt does not collect usage data. Credentials are protected by your operating system.</p>
-        </div>
+      <HowItWorks />
+      <div className="principles">
+        {principles.map((p) => (
+          <div key={p.title} className="principle">
+            <Icon name={p.icon} size={18} />
+            <div>
+              <strong>{p.title}</strong>
+              <p>{p.text}</p>
+            </div>
+          </div>
+        ))}
       </div>
       {!info.credentialStorage.available ? (
         <Banner tone="warning" title="Secure credential storage is unavailable">
-          You can still use local providers and ACP agents. Saving API keys requires the OS credential store ({info.credentialStorage.backend}).
+          You can still use local providers and external agents. Saving API keys needs the OS credential store ({info.credentialStorage.backend}).
         </Banner>
       ) : null}
       <div className="row">
-        <span className="muted small">Prefer to explore first?</span>
+        <span className="muted small">Setup takes a few minutes. Prefer to look around first?</span>
         <Button variant="ghost" onClick={onSkipAll} busy={skipBusy}>
-          Skip setup — configure later
+          Skip setup — I’ll configure later
         </Button>
       </div>
     </div>
   );
 }
 
-function ProjectStep() {
+function ProjectStep({ eyebrow }: { eyebrow: string }) {
   const { projects, reloadProjects, setProjectId, projectId } = useApp();
   const toast = useToast();
   const [trusted, setTrusted] = useState(false);
@@ -275,109 +324,136 @@ function ProjectStep() {
 
   return (
     <StepFrame
+      eyebrow={eyebrow}
       title="Choose a project"
-      intro="Pick a folder to work on. Aqlynt stores its own data (ledger, snapshots, knowledge) outside your project, so the folder stays clean."
+      intro="Pick a folder you want agents to work on. AQLYNT keeps its own records (ledger, snapshots, knowledge) outside the folder, so your project stays clean."
+      why={{
+        title: 'What access does this give?',
+        text: 'Agents can only reach files inside this folder, through AQLYNT’s tools. Sensitive files such as .env are flagged, and nothing is written without your approval.',
+      }}
     >
-      <div className="card stack">
-        <Checkbox
-          checked={trusted}
-          onChange={setTrusted}
-          label="Trust this project (allows running its detected test, build and analysis commands once permissions allow)"
-        />
-        <div>
-          <Button variant="primary" onClick={() => void add()} busy={busy === 'add'}>
-            Select project folder…
-          </Button>
+      <div className="list">
+        <div className="list-row">
+          <span className="list-row-lead">
+            <Icon name="folderPlus" size={15} />
+          </span>
+          <div className="list-row-main">
+            <span className="list-row-title">Add a project folder</span>
+            <Checkbox
+              checked={trusted}
+              onChange={setTrusted}
+              label="Trust it — allow running its detected test, build and analysis commands (still subject to permissions)"
+            />
+          </div>
+          <div className="list-row-actions">
+            <Button variant="primary" icon="folder" onClick={() => void add()} busy={busy === 'add'}>
+              Select folder…
+            </Button>
+          </div>
         </div>
       </div>
       {projects.length > 0 ? (
         <div className="stack tight">
-          <h3>Your projects</h3>
-          {projects.map((p) => (
-            <label key={p.id} className={`radio-card ${p.id === projectId ? 'selected' : ''}`}>
-              <input type="radio" name="onboarding-project" checked={p.id === projectId} onChange={() => setProjectId(p.id)} />
-              <span className="grow">
-                <strong>{p.name}</strong> {p.isGitRepo ? <Badge tone="info">git</Badge> : null}
-                <br />
-                <span className="subtle mono">{p.rootPath}</span>
-              </span>
-              <Checkbox
-                checked={p.trusted}
-                onChange={(v) => void toggleTrust(p.id, v)}
-                label="Trusted"
-                disabled={busy === `trust:${p.id}`}
-              />
-            </label>
-          ))}
+          <span className="eyebrow">Your projects</span>
+          <div className="list" role="radiogroup" aria-label="Current project">
+            {projects.map((p) => (
+              <label key={p.id} className={`list-row compact interactive${p.id === projectId ? ' selected' : ''}`}>
+                <input type="radio" name="onboarding-project" checked={p.id === projectId} onChange={() => setProjectId(p.id)} />
+                <span className="list-row-main">
+                  <span className="list-row-title">
+                    {p.name} {p.isGitRepo ? <Badge tone="outline">git</Badge> : null}
+                  </span>
+                  <span className="list-row-meta mono">{p.rootPath}</span>
+                </span>
+                <Checkbox checked={p.trusted} onChange={(v) => void toggleTrust(p.id, v)} label="Trusted" disabled={busy === `trust:${p.id}`} />
+              </label>
+            ))}
+          </div>
         </div>
       ) : (
-        <p className="muted">No project yet. You can add one later from the sidebar.</p>
+        <p className="muted small" style={{ margin: 0 }}>
+          No project yet. You can also add one later from the sidebar.
+        </p>
       )}
     </StepFrame>
   );
 }
 
-function PermissionsStep() {
+function PermissionsStep({ eyebrow }: { eyebrow: string }) {
   const { projectId, currentProject } = useApp();
   return (
     <StepFrame
-      title="Project permissions"
-      intro="Decide what agents may do in this project without asking. You can change this any time; every decision is recorded in the ledger."
+      eyebrow={eyebrow}
+      title="What agents may do without asking"
+      intro="Pick a preset, then fine-tune individual capabilities. Anything set to “Ask” pauses the agent until you decide."
+      why={{
+        title: 'Why we ask about this',
+        text: 'Reading code is low risk; running commands or sending content to a remote provider is not. Critical capabilities can never be set to “Allow”, and every decision — automatic or yours — is recorded.',
+      }}
     >
       {projectId && currentProject ? (
         <>
-          <span className="muted">
-            Configuring <strong>{currentProject.name}</strong>
+          <span className="muted small">
+            Configuring <strong style={{ color: 'var(--fg)' }}>{currentProject.name}</strong>
           </span>
           <PermissionsEditor projectId={projectId} />
         </>
       ) : (
         <Banner tone="info" title="No project selected">
-          Add a project first, or skip this step — new projects use the default preset from Execution security.
+          Add a project first, or skip this step — new projects use the default preset from the next step.
         </Banner>
       )}
     </StepFrame>
   );
 }
 
-function SummaryStep() {
-  const { projects, settings } = useApp();
+function SummaryStep({ eyebrow }: { eyebrow: string }) {
+  const { projects, settings, currentProject } = useApp();
   const providers = useAsync(() => call('providers.list', {}), []);
   const agents = useAsync(() => call('agents.list', {}), []);
   const available = (agents.data ?? []).filter((a) => a.enabled && a.status.availability === 'available');
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setError(providers.error ?? agents.error ?? null);
-  }, [providers.error, agents.error]);
+  const error = providers.error ?? agents.error ?? null;
 
   return (
-    <StepFrame title="You're ready" intro="Here is what is set up. Everything can be changed later from the workspace.">
+    <StepFrame eyebrow={eyebrow} title="You’re ready" intro="Here is what is set up. Everything can be changed later from the workspace.">
       {error ? <ErrorBanner message={error} /> : null}
-      <div className="grid-3">
-        <div className="card tight stat">
-          <span className="stat-value">{projects.length}</span>
-          <span className="stat-label">projects</span>
+      <div className="readout">
+        <div className="readout-item">
+          <span className="readout-label">Project</span>
+          <span className="readout-value truncate">{currentProject?.name ?? <span className="unit">none yet</span>}</span>
         </div>
-        <div className="card tight stat">
-          <span className="stat-value">{providers.data?.length ?? '…'}</span>
-          <span className="stat-label">model providers</span>
+        <div className="readout-item">
+          <span className="readout-label">Projects</span>
+          <span className="readout-value">{projects.length}</span>
         </div>
-        <div className="card tight stat">
-          <span className="stat-value">{agents.data ? available.length : '…'}</span>
-          <span className="stat-label">available agents</span>
+        <div className="readout-item">
+          <span className="readout-label">Providers</span>
+          <span className="readout-value">{providers.data?.length ?? '…'}</span>
         </div>
-        <div className="card tight stat">
-          <span className="stat-value" style={{ fontSize: 15 }}>
-            {settings.privacy.mode}
+        <div className="readout-item">
+          <span className="readout-label">Ready agents</span>
+          <span className="readout-value">{agents.data ? available.length : '…'}</span>
+        </div>
+        <div className="readout-item">
+          <span className="readout-label">Privacy</span>
+          <span className="readout-value" style={{ fontSize: 13 }}>
+            {settings.privacy.mode === 'ask' ? 'Ask each time' : settings.privacy.mode === 'local-only' ? 'Local only' : 'Allow configured'}
           </span>
-          <span className="stat-label">privacy mode</span>
         </div>
       </div>
       {agents.data && available.length === 0 ? (
-        <Banner tone="warning" title="No agent is available yet">
-          Aqlynt still works for browsing projects, knowledge and history. Add a provider or install an ACP agent to start sessions.
+        <Banner tone="warning" title="No agent is ready yet">
+          You can still browse projects, knowledge and history. The project home will guide you through connecting a provider or
+          installing an agent when you are ready.
         </Banner>
+      ) : agents.data ? (
+        <div className="why">
+          <Icon name="arrowRight" size={16} />
+          <span>
+            <strong>Next:</strong> open <em>Sessions</em> and start one with {available[0]?.name ?? 'an agent'}. Press{' '}
+            <Kbd keys="mod+k" /> any time to search and run commands.
+          </span>
+        </div>
       ) : null}
     </StepFrame>
   );

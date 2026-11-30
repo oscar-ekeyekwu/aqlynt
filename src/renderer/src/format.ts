@@ -57,7 +57,7 @@ export function shortHash(hash: string | null | undefined, len = 8): string {
 export function formatActor(actor: ActorDTO | undefined): string {
   if (!actor) return '—';
   if (actor.kind === 'user') return 'You';
-  if (actor.kind === 'system') return 'Aqlynt';
+  if (actor.kind === 'system') return 'AQLYNT';
   const name = actor.agentName ?? actor.agentId ?? 'Agent';
   const extra = [actor.runtime, actor.model].filter(Boolean).join(' · ');
   return extra ? `${name} (${extra})` : name;

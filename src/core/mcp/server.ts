@@ -4,7 +4,7 @@ import type { ToolContext } from '../tools/types';
 
 export const MCP_SERVER_NAME = 'aqlynt';
 
-const INSTRUCTIONS = `Aqlynt exposes controlled engineering tools for the user's project.
+const INSTRUCTIONS = `AQLYNT exposes controlled engineering tools for the user's project.
 - Start with project_overview, then knowledge_query for what is already known.
 - Read with list_files / search_text / read_file; navigate with find_symbols / find_definition / find_references.
 - Commands run only as detected targets: list_command_targets, then run_tests / run_build / run_analysis.

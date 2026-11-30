@@ -1,16 +1,21 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ExternalMcpServerDTO, McpStatusDTO } from '../../../shared/models';
 import { CAPABILITIES } from '../../../shared/capabilities';
 import { call, useAsync } from '../api';
-import { useRunner, useToast } from '../toast';
+import { useRunner } from '../toast';
 import { SectionHeader } from '../components/SectionHeader';
 import { Button } from '../components/Button';
-import { Badge } from '../components/Badge';
+import { Badge, Status } from '../components/Badge';
 import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { Checkbox, Field } from '../components/Field';
+import { Icon } from '../components/Icon';
+import { Panel } from '../components/Panel';
+import { Tooltip } from '../components/Tooltip';
+import { CodeBlock } from '../components/Markdown';
+import { IntegrationsMap } from '../components/IntegrationsMap';
 import { useConfirm } from '../components/Confirm';
 import { envToLines, parseEnvLines, splitLines } from '../format';
 
@@ -19,34 +24,10 @@ export function McpSection() {
     <div className="stack">
       <SectionHeader
         title="Model Context Protocol"
-        description="Aqlynt exposes a controlled set of engineering tools to agents over MCP. Every tool has a schema, a permission requirement, input validation and an audit record. Unrestricted filesystem or terminal access is never exposed."
+        description="MCP is how agents use tools. AQLYNT gives every agent it starts a controlled set of engineering tools — each with a schema, a permission check and an audit record. Unrestricted filesystem or terminal access is never exposed."
       />
+      <IntegrationsMap current="mcp" />
       <McpPanel />
-    </div>
-  );
-}
-
-export function CopyableSnippet({ text, label }: { text: string; label: string }) {
-  const toast = useToast();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('success', 'Copied to clipboard');
-    } catch {
-      ref.current?.focus();
-      ref.current?.select();
-      toast('info', 'Press Ctrl+C (⌘C) to copy the selected text');
-    }
-  };
-  return (
-    <div className="stack tight">
-      <textarea ref={ref} className="mono" readOnly value={text} rows={Math.min(14, text.split('\n').length + 1)} aria-label={label} />
-      <div className="form-actions">
-        <Button size="sm" onClick={() => void copy()}>
-          Copy
-        </Button>
-      </div>
     </div>
   );
 }
@@ -62,6 +43,7 @@ export function McpPanel({ compact = false }: { compact?: boolean }) {
     });
 
   const s: McpStatusDTO | undefined = status.data;
+  const available = s ? s.tools.filter((t) => t.available).length : 0;
 
   return (
     <div className="stack">
@@ -69,57 +51,69 @@ export function McpPanel({ compact = false }: { compact?: boolean }) {
       {status.loading && !s ? <Loading /> : null}
       {s ? (
         <>
-          <div className="card">
-            <div className="card-header">
-              <h3>Aqlynt MCP server</h3>
-              <div className="row">
-                {s.bridgeRunning ? <Badge tone="success">running</Badge> : <Badge tone="danger">stopped</Badge>}
-                <Badge tone="outline">{s.activeConnections} active connection(s)</Badge>
-                <Button size="sm" onClick={status.reload}>
-                  Refresh
-                </Button>
+          <Panel
+            title="AQLYNT MCP server"
+            icon="plug"
+            actions={
+              <Tooltip label="Refresh status">
+                <Button size="sm" variant="ghost" icon="refresh" iconOnly aria-label="Refresh MCP status" onClick={status.reload} />
+              </Tooltip>
+            }
+          >
+            <div className="stack">
+              <div className="readout" style={{ border: 'none', background: 'transparent' }}>
+                <div className="readout-item" style={{ paddingLeft: 0 }}>
+                  <span className="readout-label">Server</span>
+                  <span className="readout-value">{s.bridgeRunning ? <Status tone="success" label="Running" /> : <Status tone="danger" label="Stopped" />}</span>
+                </div>
+                <div className="readout-item">
+                  <span className="readout-label">Connections</span>
+                  <span className="readout-value">{s.activeConnections}</span>
+                </div>
+                <div className="readout-item">
+                  <span className="readout-label">Tools available</span>
+                  <span className="readout-value">
+                    {available}
+                    <span className="unit">of {s.tools.length}</span>
+                  </span>
+                </div>
               </div>
+              <p className="small muted" style={{ margin: 0 }}>
+                Agents started by AQLYNT receive this server automatically, bound to their session and project. The endpoint is a local
+                pipe/socket and every connection needs a per-session token.
+              </p>
+              <dl className="kv small">
+                <dt>Endpoint</dt>
+                <dd className="mono">{s.endpoint ?? '—'}</dd>
+              </dl>
+              <div className="divider" style={{ margin: 0 }} />
+              <Checkbox
+                checked={s.externalAccessEnabled}
+                onChange={(v) => void setExternal(v)}
+                disabled={busy === 'external'}
+                label="Allow external MCP clients (such as other editors) to connect while AQLYNT is running"
+              />
+              {s.externalAccessEnabled ? (
+                <div className="stack tight">
+                  <Banner tone="warning">
+                    External clients act as an agent: every tool call still goes through your project permissions and approvals and is
+                    recorded in the ledger. Treat the token in this snippet like a password.
+                  </Banner>
+                  {s.clientConfigSnippet ? <CodeBlock code={s.clientConfigSnippet} lang="MCP client configuration" /> : null}
+                </div>
+              ) : null}
             </div>
-            <dl className="kv">
-              <dt>Endpoint</dt>
-              <dd className="mono">{s.endpoint ?? '—'}</dd>
-              <dt>Tools</dt>
-              <dd>
-                {s.tools.filter((t) => t.available).length} available of {s.tools.length}
-              </dd>
-            </dl>
-            <p className="small muted" style={{ marginTop: 8 }}>
-              Agents started by Aqlynt receive this server automatically, bound to their session and project. The endpoint is a
-              local pipe/socket that requires a per-session token.
-            </p>
-            <div className="divider" />
-            <Checkbox
-              checked={s.externalAccessEnabled}
-              onChange={(v) => void setExternal(v)}
-              disabled={busy === 'external'}
-              label="Allow external MCP clients (e.g. other editors) to connect while Aqlynt is running"
-            />
-            {s.externalAccessEnabled ? (
-              <div className="stack tight" style={{ marginTop: 8 }}>
-                <Banner tone="warning">
-                  External clients act as an agent: every tool call still goes through your project permissions and approvals and
-                  is recorded in the ledger. Treat the token in this snippet like a password.
-                </Banner>
-                {s.clientConfigSnippet ? <CopyableSnippet text={s.clientConfigSnippet} label="MCP client configuration" /> : null}
-              </div>
-            ) : null}
-          </div>
+          </Panel>
           {!compact ? (
-            <div className="card">
-              <div className="card-header">
-                <h3>Exposed tools</h3>
-              </div>
-              <ToolTable tools={s.tools} />
-            </div>
+            <Panel title="Tools agents can use" icon="bolt" meta={`${available} available · read-only tools never change files`} flush>
+              <ToolTable tools={s.tools} flush />
+            </Panel>
           ) : (
             <details>
-              <summary className="subtle">{s.tools.length} exposed tools</summary>
-              <ToolTable tools={s.tools} />
+              <summary className="subtle">{s.tools.length} tools exposed to agents</summary>
+              <div style={{ marginTop: 8 }}>
+                <ToolTable tools={s.tools} />
+              </div>
             </details>
           )}
         </>
@@ -129,10 +123,10 @@ export function McpPanel({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function ToolTable({ tools }: { tools: McpStatusDTO['tools'] }) {
+export function ToolTable({ tools, flush = false }: { tools: McpStatusDTO['tools']; flush?: boolean }) {
   if (tools.length === 0) return <p className="muted">No tools registered.</p>;
   return (
-    <div className="table-wrap">
+    <div className={flush ? 'table-wrap flush' : 'table-wrap'}>
       <table>
         <thead>
           <tr>
@@ -147,24 +141,26 @@ export function ToolTable({ tools }: { tools: McpStatusDTO['tools'] }) {
           {tools.map((t) => (
             <tr key={t.name}>
               <td>
-                <strong className="mono">{t.name}</strong>
+                <strong className="mono" style={{ fontWeight: 500 }}>
+                  {t.name}
+                </strong>
                 <div className="small muted">{t.description}</div>
                 {t.requires.length > 0 ? <div className="subtle">requires {t.requires.join(', ')}</div> : null}
               </td>
-              <td className="small">{t.category}</td>
+              <td className="small nowrap">{t.category}</td>
               <td className="small" title={t.capability}>
                 {CAPABILITIES[t.capability].label}
               </td>
-              <td>{t.readOnly ? <Badge tone="success">read-only</Badge> : <Badge tone="warning">writes</Badge>}</td>
+              <td>{t.readOnly ? <Badge tone="outline">read-only</Badge> : <Badge tone="warning">proposes changes</Badge>}</td>
               <td>
                 {t.available ? (
-                  <Badge tone="success">available</Badge>
+                  <Status tone="success" label="available" />
                 ) : (
-                  <Badge tone="outline" title={t.unavailableReason}>
-                    unavailable
-                  </Badge>
+                  <>
+                    <Status tone="neutral" hollow label="unavailable" />
+                    {t.unavailableReason ? <div className="subtle">{t.unavailableReason}</div> : null}
+                  </>
                 )}
-                {!t.available && t.unavailableReason ? <div className="subtle">{t.unavailableReason}</div> : null}
               </td>
             </tr>
           ))}
@@ -182,7 +178,7 @@ function ExternalServers() {
   const list = servers.data ?? [];
 
   const remove = async (srv: ExternalMcpServerDTO) => {
-    const ok = await confirm({ title: `Remove ${srv.name}?`, body: <p>Agents will no longer be offered this MCP server.</p>, confirmLabel: 'Remove', danger: true });
+    const ok = await confirm({ title: `Remove ${srv.name}?`, body: <p>Agents will no longer be offered this MCP server.</p>, confirmLabel: 'Remove server', danger: true });
     if (!ok) return;
     await run(`remove:${srv.id}`, async () => {
       await call('mcp.servers.remove', { id: srv.id });
@@ -191,62 +187,62 @@ function ExternalServers() {
   };
 
   return (
-    <div className="card">
-      <div className="card-header">
-        <h3>Additional MCP servers</h3>
-        <Button size="sm" onClick={() => setEditing('new')}>
+    <Panel
+      title="Additional MCP servers"
+      icon="plug"
+      flush
+      actions={
+        <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
           Add server
         </Button>
-      </div>
-      <p className="small muted">
-        Third-party MCP servers you trust can be offered to ACP agent sessions alongside Aqlynt&apos;s own server. They run with your
-        user&apos;s permissions, so only add servers you trust.
-      </p>
-      {servers.error ? <ErrorBanner message={servers.error} onRetry={servers.reload} /> : null}
-      {servers.loading && !servers.data ? <Loading /> : null}
-      {!servers.loading && list.length === 0 ? <EmptyState title="No additional servers" /> : null}
+      }
+      footer="Third-party servers run with your user’s permissions. Only add servers you trust."
+    >
+      {servers.error ? (
+        <div style={{ padding: 12 }}>
+          <ErrorBanner message={servers.error} onRetry={servers.reload} />
+        </div>
+      ) : null}
+      {servers.loading && !servers.data ? (
+        <div style={{ padding: 14 }}>
+          <Loading />
+        </div>
+      ) : null}
+      {!servers.loading && list.length === 0 ? (
+        <EmptyState plain icon="plug" title="No additional servers">
+          You can offer trusted third-party MCP servers to external agent sessions alongside AQLYNT’s own tools.
+        </EmptyState>
+      ) : null}
       {list.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Transport</th>
-                <th>Target</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((srv) => (
-                <tr key={srv.id}>
-                  <td>
-                    <strong>{srv.name}</strong>
-                  </td>
-                  <td>
-                    <Badge tone="outline">{srv.transport}</Badge>
-                  </td>
-                  <td className="mono small">{srv.transport === 'stdio' ? [srv.command, ...(srv.args ?? [])].join(' ') : srv.url}</td>
-                  <td>
-                    <div className="row">
-                      {srv.enabled ? <Badge tone="success">enabled</Badge> : <Badge tone="outline">disabled</Badge>}
-                      {srv.shareWithAgents ? <Badge tone="info">shared with agents</Badge> : null}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="row">
-                      <Button size="sm" onClick={() => setEditing(srv)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => void remove(srv)} busy={busy === `remove:${srv.id}`}>
-                        Remove
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="list flush">
+          {list.map((srv) => (
+            <div key={srv.id} className="list-row">
+              <span className="list-row-lead">
+                <Icon name={srv.transport === 'stdio' ? 'terminal' : 'globe'} size={15} />
+              </span>
+              <div className="list-row-main">
+                <div className="list-row-title">
+                  <strong>{srv.name}</strong>
+                  <Badge tone="outline">{srv.transport}</Badge>
+                </div>
+                <div className="list-row-meta">
+                  {srv.enabled ? <Status tone="success" label="Enabled" /> : <Status tone="neutral" hollow label="Disabled" />}
+                  {srv.shareWithAgents ? <span>Offered to agent sessions</span> : <span>Not offered to agents</span>}
+                </div>
+                <span className="mono subtle truncate" style={{ marginTop: 2 }}>
+                  {srv.transport === 'stdio' ? [srv.command, ...(srv.args ?? [])].join(' ') : srv.url}
+                </span>
+              </div>
+              <div className="list-row-actions">
+                <Button size="sm" icon="edit" onClick={() => setEditing(srv)}>
+                  Edit
+                </Button>
+                <Tooltip label="Remove server">
+                  <Button size="sm" variant="ghost" icon="trash" iconOnly aria-label={`Remove ${srv.name}`} onClick={() => void remove(srv)} busy={busy === `remove:${srv.id}`} />
+                </Tooltip>
+              </div>
+            </div>
+          ))}
         </div>
       ) : null}
       {editing ? (
@@ -260,7 +256,7 @@ function ExternalServers() {
         />
       ) : null}
       {dialog}
-    </div>
+    </Panel>
   );
 }
 

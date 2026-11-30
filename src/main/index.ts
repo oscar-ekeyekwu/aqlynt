@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, dialog, shell } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron';
 import { AqlyntCore, type CoreHandlers } from '../core/app-core';
 import { detectInstallKind } from '../core/updates/policy';
 import { AqlyntError, ErrorCodes } from '../core/util/errors';
 import { FileLogger } from '../core/util/logger';
 import { IPC_EVENT_CHANNEL, type IpcEventName, type IpcEvents } from '../shared/ipc';
-import type { AppInfo } from '../shared/models';
+import type { AppInfo, Theme } from '../shared/models';
 import { registerIpcRouter } from './ipc-router';
 import { SafeStorageBackend } from './secret-backend';
 import { APP_ORIGIN, hardenSession, hardenWebContents, isTrustedSender, registerAppProtocol, registerPrivilegedSchemes } from './security';
@@ -20,7 +20,10 @@ const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
 const smokeTest = process.argv.includes('--smoke-test');
 
 // Optional data directory override (isolated test runs, portable/managed setups). Shared with the MCP bridge script.
+// Otherwise the folder keeps its original name: the display name is now AQLYNT, Linux paths are
+// case-sensitive, and resources/mcp-bridge.cjs looks for this exact folder name.
 if (process.env.AQLYNT_DATA_DIR) app.setPath('userData', process.env.AQLYNT_DATA_DIR);
+else app.setPath('userData', join(app.getPath('appData'), 'Aqlynt'));
 
 // ── Process-level hardening (before ready) ──
 app.enableSandbox();
@@ -43,6 +46,14 @@ function send<E extends IpcEventName>(event: E, payload: IpcEvents[E]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
 }
 
+// Painted before the renderer loads; matches the renderer's app background so there is no flash.
+function windowBackground(theme: Theme | undefined): string {
+  const dark = theme === 'dark' || (theme !== 'light' && nativeTheme.shouldUseDarkColors);
+  return dark ? '#111315' : '#ecebe6';
+}
+
+let startupTheme: Theme | undefined;
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1440,
@@ -50,8 +61,8 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'Aqlynt',
-    backgroundColor: '#0f1115',
+    title: 'AQLYNT',
+    backgroundColor: windowBackground(startupTheme),
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(here, '../preload/index.cjs'),
@@ -224,7 +235,7 @@ async function bootstrap(): Promise<void> {
     settings.updates.channel,
     (s) => {
       send('updates.status', s);
-      if (s.state !== lastUpdateState && s.state === 'downloaded') send('toast', { level: 'success', message: `Aqlynt ${s.availableVersion ?? ''} is ready to install.` });
+      if (s.state !== lastUpdateState && s.state === 'downloaded') send('toast', { level: 'success', message: `AQLYNT ${s.availableVersion ?? ''} is ready to install.` });
       lastUpdateState = s.state;
     },
     logger.child('updates'),
@@ -235,6 +246,10 @@ async function bootstrap(): Promise<void> {
   registerIpcRouter({ ...core.handlers(), ...mainHandlers(dataDir, installKind) }, (url) => isTrustedSender(url, devUrl), logger.child('ipc'));
   core.onEvent((event, payload) => send(event, payload));
 
+  startupTheme = await core.settings.get().then(
+    (s) => s.theme,
+    () => undefined,
+  );
   mainWindow = createWindow();
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -280,6 +295,6 @@ app
   .whenReady()
   .then(bootstrap)
   .catch((err: unknown) => {
-    dialog.showErrorBox('Aqlynt failed to start', (err as Error)?.stack ?? String(err));
+    dialog.showErrorBox('AQLYNT failed to start', (err as Error)?.stack ?? String(err));
     app.quit();
   });

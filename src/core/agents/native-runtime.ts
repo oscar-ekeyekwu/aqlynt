@@ -38,8 +38,8 @@ export interface NativeHost {
 function systemPrompt(projectName: string): string {
   // Stable text (no timestamps/ids) so the provider can cache the prefix.
   return [
-    `You are an engineering agent working inside Aqlynt on the project "${projectName}".`,
-    'You can only act through the provided tools. They are the same controlled tools Aqlynt exposes over MCP:',
+    `You are an engineering agent working inside AQLYNT on the project "${projectName}".`,
+    'You can only act through the provided tools. They are the same controlled tools AQLYNT exposes over MCP:',
     '- Inspect before acting: project_overview, knowledge_query, list_files, search_text, read_file, find_symbols, find_definition, find_references, git_status, git_diff.',
     '- Commands run only as detected targets (list_command_targets → run_tests / run_build / run_analysis).',
     '- Change files ONLY with propose_change. Keep edits minimal and focused; use exact `replacements` for small edits. The user or their policy approves every change, and you must respect rejections.',

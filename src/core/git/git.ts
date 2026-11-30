@@ -188,7 +188,7 @@ export class GitService {
   }
 
   async updateRef(root: string, ref: string, sha: string): Promise<void> {
-    if (!/^refs\/aqlynt\/[\w./-]+$/.test(ref)) throw new AqlyntError(ErrorCodes.InvalidInput, 'Aqlynt may only write refs under refs/aqlynt/');
+    if (!/^refs\/aqlynt\/[\w./-]+$/.test(ref)) throw new AqlyntError(ErrorCodes.InvalidInput, 'AQLYNT may only write refs under refs/aqlynt/');
     await this.runOk(root, ['update-ref', ref, sha]);
   }
 

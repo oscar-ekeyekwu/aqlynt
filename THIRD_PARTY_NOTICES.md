@@ -37,6 +37,10 @@ The full licence texts are included in the packaged application: each npm packag
 |---|---|---|
 | React | 19.3.1 | MIT |
 | React DOM | 19.3.1 | MIT |
+| Geist (via @fontsource-variable/geist) | 5.3.0 | OFL-1.1 |
+| JetBrains Mono (via @fontsource-variable/jetbrains-mono) | 5.3.0 | OFL-1.1 |
+
+The two typefaces are bundled as WOFF2 files under the SIL Open Font License 1.1, which permits embedding them in software. The licence and copyright notices are carried in each font file's metadata and in the packages' `LICENSE` files.
 
 ## Build-time only (not distributed)
 

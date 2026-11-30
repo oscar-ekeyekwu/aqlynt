@@ -15,7 +15,7 @@ import { unifiedDiff } from '../util/diff';
 import type { AgentSession, SessionBinding, SessionEventSink, TurnResult } from './types';
 import { dirname } from 'node:path';
 
-export const AQLYNT_CLIENT_INFO = { name: 'aqlynt', title: 'Aqlynt' };
+export const AQLYNT_CLIENT_INFO = { name: 'aqlynt', title: 'AQLYNT' };
 
 export interface AcpHost {
   binding: SessionBinding;
@@ -165,7 +165,7 @@ export class AcpAgentSession implements AgentSession {
       clientInfo: { ...AQLYNT_CLIENT_INFO, version: this.host.version },
     });
     if (init.protocolVersion !== acp.PROTOCOL_VERSION) {
-      throw new Error(`Agent speaks ACP protocol version ${init.protocolVersion}; Aqlynt supports ${acp.PROTOCOL_VERSION}.`);
+      throw new Error(`Agent speaks ACP protocol version ${init.protocolVersion}; AQLYNT supports ${acp.PROTOCOL_VERSION}.`);
     }
     const caps = init.agentCapabilities;
     this.negotiated = {
@@ -347,7 +347,7 @@ export class AcpAgentSession implements AgentSession {
         ...this.base(),
         capability,
         title: `${this.host.binding.agentName}: ${title}`,
-        detail: `${detail}\n\n(The agent performs this action itself. Aqlynt checkpoints the project before each turn so it can be undone.)`,
+        detail: `${detail}\n\n(The agent performs this action itself. AQLYNT checkpoints the project before each turn so it can be undone.)`,
         grantKey: `acp:${kind}:${title}`,
         signal: this.signal(),
       });

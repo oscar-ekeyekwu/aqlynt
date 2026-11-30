@@ -2,6 +2,10 @@ import { createContext, useCallback, useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react';
 import type { ToastDTO } from '../../shared/models';
 import { errorMessage, useEvent } from './api';
+import { Icon } from './components/Icon';
+import type { IconName } from './components/Icon';
+
+const LEVEL_ICON: Record<Level, IconName> = { info: 'info', success: 'checkCircle', warning: 'alertTriangle', error: 'alertCircle' };
 
 type Level = ToastDTO['level'];
 type PushToast = (level: Level, message: string) => void;
@@ -40,9 +44,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toasts" aria-live="polite" aria-relevant="additions">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.level}`} role={t.level === 'error' ? 'alert' : 'status'}>
+            <Icon name={LEVEL_ICON[t.level]} size={16} />
             <div className="grow">{t.message}</div>
-            <button type="button" className="btn ghost sm" onClick={() => dismiss(t.id)} aria-label="Dismiss notification">
-              ✕
+            <button type="button" className="btn ghost sm icon-only" onClick={() => dismiss(t.id)} aria-label="Dismiss notification">
+              <Icon name="x" size={14} />
             </button>
           </div>
         ))}

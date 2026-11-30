@@ -190,7 +190,7 @@ export class SkillRegistry {
       `# Skill: ${s.name} (v${s.version})`,
       `Objective: ${s.objective}`,
       s.requiredContext.length ? `## Required context\n${s.requiredContext.map((c) => `- ${c}`).join('\n')}` : '',
-      s.tools.length ? `## Aqlynt tools to use (via the "aqlynt" MCP server)\n${s.tools.map((t) => `- ${t}${s.missingTools.includes(t) ? ' (unavailable in this session)' : ''}`).join('\n')}` : '',
+      s.tools.length ? `## AQLYNT tools to use (via the "aqlynt" MCP server)\n${s.tools.map((t) => `- ${t}${s.missingTools.includes(t) ? ' (unavailable in this session)' : ''}`).join('\n')}` : '',
       `## Steps\n${list(s.steps)}`,
       `## Expected outputs\n${s.outputs.map((o) => `- ${o}`).join('\n')}`,
       `## Verification criteria\n${s.verification.map((v) => `- ${v}`).join('\n')}`,

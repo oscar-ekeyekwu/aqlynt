@@ -98,8 +98,8 @@ export class AgentRegistry {
       const m = p.models.find((x) => x.id === model);
       providerAgents.push({
         id,
-        name: `Aqlynt Native · ${p.name} (${m?.displayName ?? model})`,
-        description: `Aqlynt's own agent loop driving ${m?.displayName ?? model} through the ${p.name} provider. Every tool call goes through Aqlynt's permissions and audit ledger.`,
+        name: `AQLYNT Native · ${p.name} (${m?.displayName ?? model})`,
+        description: `AQLYNT's own agent loop driving ${m?.displayName ?? model} through the ${p.name} provider. Every tool call goes through AQLYNT's permissions and audit ledger.`,
         runtime: 'native',
         source: 'builtin',
         enabled: (o?.enabled ?? true) && p.enabled,

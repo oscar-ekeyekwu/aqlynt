@@ -33,6 +33,9 @@ export function useApp(): AppContextValue {
   return ctx;
 }
 
+/** The theme last applied, so the launch screen can paint in it before settings arrive. */
+export const RESOLVED_THEME_KEY = 'aqlynt.resolvedTheme';
+
 export function readLocal(key: string): string | null {
   try {
     return window.localStorage.getItem(key);

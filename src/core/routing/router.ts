@@ -153,7 +153,7 @@ export function route(input: RouteInput): RoutingDecisionDTO {
     const ctx = a.profile.contextWindow ? Math.min(1, a.profile.contextWindow / (estimatedContextTokens * 2)) : 0.5;
     factors.push({ factor: 'context', weight: w.context, score: ctx, note: a.profile.contextWindow ? `${Math.round(a.profile.contextWindow / 1000)}k context` : 'context size unknown' });
     // Informational factors (not weighted): tools & privacy.
-    factors.push({ factor: 'tools', weight: 0, score: a.runtime === 'native' || a.profile.supportsMcp ? 1 : 0.5, note: a.runtime === 'native' ? 'uses Aqlynt tools directly' : a.profile.supportsMcp ? 'receives Aqlynt tools via MCP' : 'no MCP support' });
+    factors.push({ factor: 'tools', weight: 0, score: a.runtime === 'native' || a.profile.supportsMcp ? 1 : 0.5, note: a.runtime === 'native' ? 'uses AQLYNT tools directly' : a.profile.supportsMcp ? 'receives AQLYNT tools via MCP' : 'no MCP support' });
     factors.push({ factor: 'privacy', weight: 0, score: a.profile.locality === 'local' ? 1 : 0.5, note: a.profile.locality === 'local' ? 'runs locally' : 'sends data to a remote service' });
 
     const weighted = factors.filter((f) => f.weight > 0);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type {
   AppInfo,
   ApprovalRequestDTO,
@@ -7,10 +8,10 @@ import type {
   SettingsDTO,
 } from '../../shared/models';
 import { bridgeAvailable, call, errorMessage, useEvent } from './api';
-import { AppContext, readLocal, writeLocal } from './state';
+import { AppContext, RESOLVED_THEME_KEY, readLocal, writeLocal } from './state';
 import type { AppContextValue, DeepPartial } from './state';
 import { ToastProvider, useToast } from './toast';
-import { Spinner } from './components/Spinner';
+import { LaunchScreen, LAUNCH_MS } from './components/LaunchScreen';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Onboarding } from './onboarding/Onboarding';
 import { Workspace } from './workspace/Workspace';
@@ -33,6 +34,8 @@ function useResolvedTheme(theme: SettingsDTO['theme'] | undefined): void {
     const apply = () => {
       const resolved = theme === 'dark' || (theme !== 'light' && media.matches) ? 'dark' : 'light';
       root.setAttribute('data-theme', resolved);
+      // Remembered so the next launch screen paints in the right theme before settings load.
+      writeLocal(RESOLVED_THEME_KEY, resolved);
     };
     apply();
     if (theme === 'system' || theme === undefined) {
@@ -64,7 +67,7 @@ function AppRoot() {
   useEffect(() => {
     let cancelled = false;
     if (!bridgeAvailable()) {
-      setBootError('The secure bridge to the Aqlynt core is not available. Please restart Aqlynt.');
+      setBootError('The secure bridge to the AQLYNT core is not available. Please restart AQLYNT.');
       return undefined;
     }
     setBootError(null);
@@ -158,29 +161,49 @@ function AppRoot() {
     };
   }, [boot, updateSettings, setOnboarding, reloadProjects, projectId, setProjectId, refreshApprovals]);
 
-  if (bootError) {
-    return (
+  // The launch sequence plays once; the workspace appears when it has finished and start-up is
+  // done, whichever comes later. With reduced motion nothing waits on the animation.
+  const [introDone, setIntroDone] = useState(prefersReducedMotion);
+  const [launchGone, setLaunchGone] = useState(false);
+  const ready = introDone && (ctx !== null || bootError !== null);
+  useEffect(() => {
+    if (introDone) return undefined;
+    const timer = window.setTimeout(() => setIntroDone(true), LAUNCH_MS);
+    return () => window.clearTimeout(timer);
+  }, [introDone]);
+  useEffect(() => {
+    if (!ready || launchGone) return undefined;
+    const timer = window.setTimeout(() => setLaunchGone(true), prefersReducedMotion() ? 0 : 300);
+    return () => window.clearTimeout(timer);
+  }, [ready, launchGone]);
+
+  let content: ReactNode = null;
+  if (ready && bootError) {
+    content = (
       <div className="center-screen" style={{ padding: 24 }}>
         <div style={{ maxWidth: 560, width: '100%' }}>
-          <ErrorBanner title="Aqlynt could not start its workspace" message={bootError} onRetry={() => setAttempt((a) => a + 1)} />
+          <ErrorBanner title="AQLYNT could not start its workspace" message={bootError} onRetry={() => setAttempt((a) => a + 1)} />
         </div>
       </div>
     );
-  }
-
-  if (!ctx) {
-    return (
-      <div className="center-screen">
-        <Spinner large label="Starting Aqlynt" />
-        <span className="muted">Starting Aqlynt…</span>
-      </div>
+  } else if (ready && ctx) {
+    content = (
+      <AppContext.Provider value={ctx}>
+        {ctx.onboarding.completedAt ? <Workspace /> : <Onboarding />}
+        <ApprovalCenter viewOpen={approvalsOpen} onCloseView={() => setApprovalsOpen(false)} />
+      </AppContext.Provider>
     );
   }
 
+  // The launch screen keeps its place in the tree so it can fade out over the workspace.
   return (
-    <AppContext.Provider value={ctx}>
-      {ctx.onboarding.completedAt ? <Workspace /> : <Onboarding />}
-      <ApprovalCenter viewOpen={approvalsOpen} onCloseView={() => setApprovalsOpen(false)} />
-    </AppContext.Provider>
+    <>
+      {content}
+      {launchGone ? null : <LaunchScreen status="Starting AQLYNT…" leaving={ready} />}
+    </>
   );
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

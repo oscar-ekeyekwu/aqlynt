@@ -4,6 +4,25 @@ All notable changes to Aqlynt are documented here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- New interface design ("Precision Engineering"): a token-based design system with dark and warm-light themes (plus follow-system), bundled Geist and JetBrains Mono fonts, a dedicated icon set, and respect for the operating system's reduced-motion setting.
+- New application shell: collapsible sidebar with grouped navigation and live badges, a project switcher menu, a contextual header (location, agents working, local/remote status, approvals), a command palette (Ctrl/⌘ K) with keyboard shortcuts, a right-hand details panel, and a resizable Activity panel that streams the project's ledger live.
+- Sessions are shown as an execution timeline: instructions, agent responses with copyable code blocks, tool calls by kind and status, plans with progress, and an explicit "waiting for approval" state with a direct path to review. Session details (agent, model, plan, files touched, usage) live in the details panel.
+- Changes are reviewed in a list-and-detail view with per-file diffs and line numbers; revert is visibly destructive and always confirmed.
+- The project overview is now a project home with a getting-started checklist built from the project's real state, a plain-language explanation of how AQLYNT works, a status readout, recent sessions and recent activity.
+- Agents, model providers, MCP and the toolchain are presented as distinct, related concepts; settings are organised into General, Appearance, Privacy, Execution, Updates and About.
+- Onboarding explains why each sensitive permission is requested and keeps every optional step skippable.
+
+- New identity: a keystone-arch symbol, a drawn AQLYNT wordmark and new application icons (the Windows icon carries a separate drawing for 32 px and below). The SVG logo files are in `docs/brand/logo/`.
+- The name is written AQLYNT in the interface, window title, installer and shortcuts. The data folder keeps its original name, so settings, credentials and projects carry over.
+
+### Added
+
+- Remove a project from AQLYNT (from the project menu) without touching its files.
+- A short launch animation while AQLYNT starts: the arch is built and the keystone set. It is shown still when the system asks for reduced motion, and never delays a workspace that is already ready.
+- `npm run brand` regenerates the application icons, the SVG logo files and the in-app logo from one geometry file (`scripts/brand/geometry.mjs`).
+
 ## [0.1.0] - Unreleased
 
 First preview release. Not yet tagged. Licensed under the Apache License 2.0.

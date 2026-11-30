@@ -8,6 +8,10 @@ import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
 import { Badge, RiskBadge } from '../components/Badge';
 import { DiffView } from '../components/DiffView';
+import { CodeBlock } from '../components/Markdown';
+import { EmptyState } from '../components/EmptyState';
+import { Icon } from '../components/Icon';
+import type { IconName } from '../components/Icon';
 import { formatActor } from '../format';
 
 type Remember = 'once' | 'session' | 'project';
@@ -16,6 +20,13 @@ const REMEMBER_LABEL: Record<Remember, string> = {
   once: 'Only this time',
   session: 'For the rest of this session',
   project: 'Always for this project',
+};
+
+const RISK_ICON: Record<ApprovalRequestDTO['risk'], IconName> = {
+  low: 'shieldCheck',
+  medium: 'shield',
+  high: 'alertTriangle',
+  critical: 'alertCircle',
 };
 
 function useNow(intervalMs: number): number {
@@ -75,54 +86,53 @@ function ApprovalCard({ request, focusReject }: { request: ApprovalRequestDTO; f
     <article className={`approval-card ${request.risk}`} aria-labelledby={`approval-${request.id}-title`}>
       {critical ? (
         <div className="approval-critical-banner" role="alert">
+          <Icon name="alertTriangle" size={15} strokeWidth={2} />
           Critical: approving this may run code or change your machine outside the project. Review every detail below.
         </div>
       ) : null}
-      <div className="row between">
-        <h3 id={`approval-${request.id}-title`} style={{ margin: 0 }}>
-          {request.title}
-        </h3>
-        <RiskBadge risk={request.risk} />
-      </div>
-      <dl className="kv">
-        <dt>Permission</dt>
-        <dd>
-          <strong>{capability.label}</strong> <span className="subtle">({request.capability})</span>
-        </dd>
-        <dt>Requested by</dt>
-        <dd>{formatActor(request.actor)}</dd>
-        {project ? (
-          <>
-            <dt>Project</dt>
-            <dd>
-              {project.name} <span className="subtle mono">{project.rootPath}</span>
-            </dd>
-          </>
-        ) : null}
-        <dt>Expires</dt>
-        <dd>
-          {remaining > 0 ? (
-            <span>in {formatRemaining(remaining)} — no answer is treated as a rejection</span>
-          ) : (
-            <Badge tone="danger">expired — treated as rejected</Badge>
-          )}
-        </dd>
-      </dl>
-      <div className="stack tight">
-        <span className="field-label">Details</span>
-        <pre>{request.detail}</pre>
-      </div>
-      {request.diff ? (
-        <div className="stack tight">
-          <span className="field-label">Proposed changes</span>
-          <DiffView diff={request.diff} label={`Diff for ${request.title}`} />
+      <div className="approval-head">
+        <span className={`list-row-lead ink-${request.risk === 'low' ? 'success' : request.risk === 'medium' ? 'info' : request.risk === 'high' ? 'warning' : 'danger'}`}>
+          <Icon name={RISK_ICON[request.risk]} size={16} />
+        </span>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <h3 id={`approval-${request.id}-title`}>{request.title}</h3>
+          <div className="list-row-meta">
+            <span>
+              <strong style={{ color: 'var(--fg)', fontWeight: 500 }}>{capability.label}</strong> <span className="mono">{request.capability}</span>
+            </span>
+            <span>requested by {formatActor(request.actor)}</span>
+            {project ? <span>in {project.name}</span> : null}
+          </div>
         </div>
-      ) : null}
+        <div className="stack tight" style={{ alignItems: 'flex-end' }}>
+          <RiskBadge risk={request.risk} />
+          {remaining > 0 ? (
+            <span className="subtle row tight nowrap" title="If you do not answer, the request is rejected">
+              <Icon name="clock" size={12} />
+              {formatRemaining(remaining)}
+            </span>
+          ) : (
+            <Badge tone="danger">expired — rejected</Badge>
+          )}
+        </div>
+      </div>
+      <div className="approval-body">
+        <p className="small muted" style={{ margin: 0 }}>
+          {capability.description}
+        </p>
+        <CodeBlock code={request.detail} lang="exact request" wrap />
+        {request.diff ? (
+          <div className="stack tight">
+            <span className="eyebrow">Proposed changes</span>
+            <DiffView diff={request.diff} label={`Diff for ${request.title}`} />
+          </div>
+        ) : null}
+      </div>
       <div className="approval-actions">
         {request.rememberOptions.length > 1 ? (
-          <label className="row small">
-            <span>Apply decision:</span>
-            <select value={remember} onChange={(e) => setRemember(e.target.value as Remember)} style={{ width: 'auto' }}>
+          <label className="row tight small">
+            <span className="muted">Apply decision</span>
+            <select className="compact" value={remember} onChange={(e) => setRemember(e.target.value as Remember)}>
               {request.rememberOptions.map((o) => (
                 <option key={o} value={o}>
                   {REMEMBER_LABEL[o]}
@@ -138,11 +148,12 @@ function ApprovalCard({ request, focusReject }: { request: ApprovalRequestDTO; f
           </label>
         ) : null}
         <span className="grow" />
-        <Button ref={rejectRef} onClick={() => void resolve('reject')} busy={busy === 'reject'} disabled={busy !== null}>
+        <Button ref={rejectRef} icon="x" onClick={() => void resolve('reject')} busy={busy === 'reject'} disabled={busy !== null}>
           Reject
         </Button>
         <Button
           variant={critical ? 'danger' : 'primary'}
+          icon="check"
           onClick={() => void resolve('approve')}
           busy={busy === 'approve'}
           disabled={busy !== null || remaining <= 0 || (critical && !reviewed)}
@@ -167,20 +178,34 @@ export function ApprovalCenter({ viewOpen, onCloseView }: { viewOpen: boolean; o
     <Modal
       open={open}
       wide
-      title={pending > 0 ? `${pending} pending approval${pending === 1 ? '' : 's'}` : 'Approvals'}
+      title={pending > 0 ? `${pending} decision${pending === 1 ? '' : 's'} needed` : 'Approvals'}
       onClose={pending === 0 ? onCloseView : undefined}
     >
       {pending === 0 ? (
-        <p className="muted">No pending approvals. Agent operations that need your decision will appear here.</p>
+        <EmptyState plain icon="inbox" title="Nothing is waiting for you">
+          When an agent wants to do something your permissions say to ask about — run a command, write files, send content to a
+          remote provider — the request appears here with the exact details.
+        </EmptyState>
       ) : (
         <div className="stack">
-          <div className="banner warning">
-            <div className="banner-body">
-              <strong>An agent is waiting for your decision.</strong>
-              <div className="small">
-                Nothing below happens until you approve it. Rejecting is always safe. Approved file changes are
-                snapshotted and can be reverted from Changes.
-              </div>
+          <div className="approval-intro">
+            <div>
+              <Icon name="lock" size={14} />
+              <span>
+                <strong style={{ color: 'var(--fg)' }}>Nothing happens until you approve.</strong> The agent is paused on this step.
+              </span>
+            </div>
+            <div>
+              <Icon name="x" size={14} />
+              <span>
+                <strong style={{ color: 'var(--fg)' }}>Rejecting is always safe.</strong> The agent is told and can try another way.
+              </span>
+            </div>
+            <div>
+              <Icon name="undo" size={14} />
+              <span>
+                <strong style={{ color: 'var(--fg)' }}>File changes are reversible.</strong> Applied changes are snapshotted.
+              </span>
             </div>
           </div>
           {approvals.map((req, i) => (

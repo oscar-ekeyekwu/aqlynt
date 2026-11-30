@@ -31,7 +31,7 @@ export function LedgerSection({ projectId, initialTaskId }: { projectId: string;
     <div className="stack">
       <SectionHeader
         title="Execution ledger"
-        description="An append-only, hash-chained record of every agent operation, approval, command and change in this project. Stored locally."
+        description="A tamper-evident record of every agent operation, approval, command and change in this project. Entries are append-only and hash-chained, so Verify integrity can prove nothing was altered. Stored locally."
       />
       <Tabs
         label="Ledger views"
@@ -154,6 +154,7 @@ function LedgerEntries({ projectId, taskId, onClearTask }: { projectId: string; 
           ) : null}
         </div>
         <Button
+          icon="shieldCheck"
           onClick={() => void run('verify', async () => setVerify(await call('ledger.verify', { projectId })))}
           busy={busy === 'verify'}
         >
@@ -215,10 +216,12 @@ function LedgerRow({ entry, open, onToggle }: { entry: LedgerEntryDTO; open: boo
           {formatRelative(entry.ts)}
         </td>
         <td>
-          <Badge tone={typeTone(entry.type)}>{entry.type}</Badge>
+          <Badge tone={typeTone(entry.type)} mono>
+            {entry.type}
+          </Badge>
         </td>
-        <td className="small">{formatActor(entry.actor)}</td>
-        <td className="small">{entry.summary}</td>
+        <td className="small nowrap">{formatActor(entry.actor)}</td>
+        <td className="small" style={{ width: '100%' }}>{entry.summary}</td>
       </tr>
       {open ? (
         <tr>

@@ -50,7 +50,7 @@ export class SecretStore {
     if (!this.backend.isAvailable()) {
       throw new AqlyntError(
         ErrorCodes.Unavailable,
-        'Secure credential storage is unavailable (no OS keychain / secret service). Aqlynt will not store credentials in plaintext.',
+        'Secure credential storage is unavailable (no OS keychain / secret service). AQLYNT will not store credentials in plaintext.',
       );
     }
     const encrypted = this.backend.encrypt(value).toString('base64');
