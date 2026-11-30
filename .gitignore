@@ -1,0 +1,16 @@
+node_modules/
+out/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+# local signing material must never be committed
+*.p12
+*.pfx
+*.cer
+*.provisionprofile
+build/certs/

@@ -1,0 +1,66 @@
+{
+  "name": "aqlynt",
+  "productName": "Aqlynt",
+  "version": "0.1.0",
+  "description": "Aqlynt — an agent-first, local-first engineering environment.",
+  "author": {
+    "name": "Oscar Ekeyekwu",
+    "email": "oscarekeyekwu@gmail.com"
+  },
+  "homepage": "https://github.com/oscar-ekeyekwu/aqlynt",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oscar-ekeyekwu/aqlynt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/oscar-ekeyekwu/aqlynt/issues"
+  },
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
+    "verify": "npm run typecheck && npm run test && npm run build && npm run smoke",
+    "smoke": "electron . --smoke-test",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "release:checksums": "node scripts/checksums.mjs dist",
+    "release:verify": "node scripts/verify-artifacts.mjs dist",
+    "licenses": "node scripts/list-licenses.mjs",
+    "icon": "node scripts/generate-icon.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "^2.12.0",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "cross-spawn": "^8.0.0",
+    "electron-updater": "^6.8.11",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12"
+  }
+}
