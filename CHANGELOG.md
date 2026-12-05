@@ -6,6 +6,7 @@ All notable changes to Aqlynt are documented here. The format follows [Keep a Ch
 
 ### Changed
 
+- The Claude ACP adapter is described as API-key only: Anthropic does not allow third-party products built on its Agent SDK to offer claude.ai sign-in. Use the Claude Code agent for a subscription.
 - New interface design ("Precision Engineering"): a token-based design system with dark and warm-light themes (plus follow-system), bundled Geist and JetBrains Mono fonts, a dedicated icon set, and respect for the operating system's reduced-motion setting.
 - New application shell: collapsible sidebar with grouped navigation and live badges, a project switcher menu, a contextual header (location, agents working, local/remote status, approvals), a command palette (Ctrl/⌘ K) with keyboard shortcuts, a right-hand details panel, and a resizable Activity panel that streams the project's ledger live.
 - Sessions are shown as an execution timeline: instructions, agent responses with copyable code blocks, tool calls by kind and status, plans with progress, and an explicit "waiting for approval" state with a direct path to review. Session details (agent, model, plan, files touched, usage) live in the details panel.
@@ -19,6 +20,7 @@ All notable changes to Aqlynt are documented here. The format follows [Keep a Ch
 
 ### Added
 
+- Claude Code agent: AQLYNT can run your installed Claude Code CLI under its own sign-in, so a Claude Pro, Max, Team or Enterprise subscription is used instead of API credits. Claude Code's built-in shell and file tools are switched off; it works only through AQLYNT's tools, permissions and change proposals. Each session says who is billed (subscription or API key) and warns when a plan limit is near or reached. Custom copies can choose a model (`--model opus`) and effort.
 - Remove a project from AQLYNT (from the project menu) without touching its files.
 - A short launch animation while AQLYNT starts: the arch is built and the keystone set. It is shown still when the system asks for reduced motion, and never delays a workspace that is already ready.
 - `npm run brand` regenerates the application icons, the SVG logo files and the in-app logo from one geometry file (`scripts/brand/geometry.mjs`).

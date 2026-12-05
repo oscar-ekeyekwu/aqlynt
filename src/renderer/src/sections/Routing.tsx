@@ -8,7 +8,7 @@ import { Badge } from '../components/Badge';
 import { Banner, ErrorBanner } from '../components/ErrorBanner';
 import { Loading } from '../components/Spinner';
 import { Field, Checkbox } from '../components/Field';
-import { formatDate } from '../format';
+import { formatDate, runtimeLabel } from '../format';
 import { useNav } from '../workspace/nav';
 
 const WEIGHT_LABELS: Record<keyof RoutingPreferences['weights'], string> = {
@@ -131,7 +131,7 @@ export function RoutingSection({ projectId }: { projectId: string }) {
                       <div className="stack tight" style={{ gap: 2 }}>
                         <strong>{c.agentName}</strong>
                         <div className="row">
-                          <Badge tone="outline">{c.runtime === 'acp' ? 'ACP' : 'native'}</Badge>
+                          <Badge tone="outline">{runtimeLabel(c.runtime)}</Badge>
                           {c.agentId === decision.primary ? <Badge tone="success">primary</Badge> : null}
                           {c.agentId === decision.reviewer ? <Badge tone="info">reviewer</Badge> : null}
                           {!c.eligible ? <Badge tone="danger">excluded</Badge> : null}

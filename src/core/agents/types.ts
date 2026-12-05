@@ -1,4 +1,4 @@
-import type { AgentDTO, SessionEventDTO } from '../../shared/models';
+import type { AgentDTO, AgentRuntimeKind, SessionEventDTO } from '../../shared/models';
 import type { ProjectWorkspace } from '../projects/workspace';
 
 /** Static description of an agent (everything in AgentDTO except live status). */
@@ -27,10 +27,10 @@ export interface TurnResult {
 
 /**
  * A live conversation with an agent, independent of how the agent is executed
- * (external ACP process or Aqlynt-native loop over a model provider).
+ * (external ACP process, Claude Code CLI, or Aqlynt-native loop over a model provider).
  */
 export interface AgentSession {
-  readonly runtime: 'acp' | 'native';
+  readonly runtime: AgentRuntimeKind;
   readonly modes?: { current: string; available: Array<{ id: string; name: string; description?: string }> };
   prompt(text: string, signal: AbortSignal): Promise<TurnResult>;
   cancel(): Promise<void>;

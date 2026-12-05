@@ -12,5 +12,6 @@
 | [0008](0008-provider-agnostic-native-agent-loop.md) | A provider-agnostic native agent loop |
 | [0009](0009-routing-without-provider-bias.md) | Routing without built-in provider bias |
 | [0010](0010-update-strategy-per-install-kind.md) | Update strategy per install kind, with stable and beta channels |
+| [0011](0011-claude-code-cli-runtime.md) | Run the user's Claude Code CLI as an agent runtime, with only AQLYNT's tools |
 
 New ADRs use the next number, the same headings (Context, Decision, Consequences) and status `Proposed` until merged. Superseded ADRs are kept and marked `Superseded by ADR-NNNN`.

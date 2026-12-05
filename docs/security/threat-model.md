@@ -50,6 +50,17 @@ flowchart LR
 | **Agent acts outside the protocol** (its own shell, its own file writes, its own network calls) | **Not preventable by Aqlynt.** ACP agents are ordinary processes running as the user. Mitigations are limited to: only launching agents the user configured; showing which agents are remote; optional **checkpoints before every agent turn** so changes can be rolled back; Git status/diff visibility. Users should run agents they trust, and use OS-level sandboxing (VMs, containers, separate accounts) for untrusted ones. |
 | Agent spoofs permission prompts or titles | Approval dialogs are rendered by Aqlynt from the mapped capability and the concrete operation (path, diff, command), not only from agent-supplied text. |
 
+### 2b. Main ↔ Claude Code CLI ([ADR-0011](../adr/0011-claude-code-cli-runtime.md))
+
+| Threat | Mitigation |
+|---|---|
+| Claude acts outside AQLYNT's tools (its own shell, file edits, web) | Built-in tools are switched off (`--tools ""`), only the `aqlynt` MCP server is loaded (`--strict-mcp-config`), and anything not allowed is refused (`--permission-mode dontAsk`). Every remaining action is an AQLYNT tool call: validation → permission → approval → ledger. |
+| An edited agent re-enables tools or skips permissions | Only `--model`, `--effort` and `--fallback-model` are accepted, checked on save and again at session start. AQLYNT appends the safety flags itself. |
+| A repository's `.claude/settings.json` runs hooks or adds MCP servers (`--print` skips Claude Code's trust prompt) | Only user-level Claude settings are loaded (`--setting-sources user`). The project's `CLAUDE.md` is still read as instructions, which is the same as running Claude Code in that folder directly. |
+| Claude credentials leak or are misused | AQLYNT never reads, stores or forwards them: the CLI uses its own sign-in. Only `loggedIn`, the method and the plan name are taken from `claude auth status`. The environment is scrubbed, so a stray `ANTHROPIC_API_KEY` can't silently switch billing. |
+| Bridge token exposure | The per-session token reaches the relay through Claude Code's environment and is never written to the MCP config file. It is revoked when the session ends. Claude Code's own hooks (from the user's settings) can see it, just as any process running as the user could reach the bridge with a token. |
+| User's Claude settings add behaviour (hooks, API key helper) | They are the user's own configuration. If Claude Code reports using an API key while signed in with a subscription, the session shows a warning. |
+
 ### 3–4. MCP bridge
 
 | Threat | Mitigation |

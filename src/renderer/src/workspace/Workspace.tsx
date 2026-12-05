@@ -10,6 +10,7 @@ import { Tooltip } from '../components/Tooltip';
 import { useConfirm } from '../components/Confirm';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { NoProject } from '../components/SectionHeader';
+import { runtimeLabel } from '../format';
 import { ALL_NAV_ITEMS, NAV_GROUPS, NavContext, SETTINGS_ITEM, isSectionId, navItem } from './nav';
 import type { NavParams, SectionId } from './nav';
 import { WorkspaceDataProvider, useWorkspaceData } from './data';
@@ -212,7 +213,7 @@ function WorkspaceShell() {
       }
     }
     for (const a of agents.data ?? []) {
-      list.push({ id: `agent-${a.id}`, group: 'Agents', label: a.name, hint: `${a.runtime === 'acp' ? 'ACP' : 'native'} · ${a.enabled ? a.status.availability : 'disabled'}`, icon: 'cpu', keywords: `agent ${a.vendor ?? ''}`, run: () => navigate('agents') });
+      list.push({ id: `agent-${a.id}`, group: 'Agents', label: a.name, hint: `${runtimeLabel(a.runtime)} · ${a.enabled ? a.status.availability : 'disabled'}`, icon: 'cpu', keywords: `agent ${a.vendor ?? ''}`, run: () => navigate('agents') });
     }
 
     list.push({ id: 'toggle-sidebar', group: 'View', label: prefs.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar', icon: 'panelLeft', shortcut: 'mod+b', keywords: 'toggle show hide navigation', run: () => updatePrefs({ sidebarCollapsed: !prefs.sidebarCollapsed }) });

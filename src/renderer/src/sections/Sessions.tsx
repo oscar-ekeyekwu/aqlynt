@@ -26,7 +26,7 @@ import { Tooltip } from '../components/Tooltip';
 import { CopyButton } from '../components/CopyButton';
 import { CodeBlock, Markdown } from '../components/Markdown';
 import { DiffView } from '../components/DiffView';
-import { formatCost, formatDate, formatRelative, pluralize } from '../format';
+import { formatCost, formatDate, formatRelative, pluralize, runtimeLabel } from '../format';
 import { useNav } from '../workspace/nav';
 import { PHASE_META, sessionPhase, useWorkspaceData } from '../workspace/data';
 import type { SessionPhase } from '../workspace/data';
@@ -388,7 +388,7 @@ function StartSessionModal({
                         {recommendation?.primary === a.id ? <Badge tone="accent">recommended</Badge> : null}
                       </span>
                       <span className="list-row-meta">
-                        <span>{a.runtime === 'acp' ? 'External agent (ACP)' : 'Native agent'}</span>
+                        <span>{runtimeLabel(a.runtime, 'long')}</span>
                         {a.native ? <span className="mono">{a.native.model}</span> : a.status.version ? <span>v{a.status.version}</span> : null}
                       </span>
                     </span>
@@ -829,7 +829,7 @@ function SessionView({
             <span>·</span>
             <span className="truncate">{session.agentName}</span>
             <span>·</span>
-            <span>{session.runtime === 'acp' ? 'ACP' : 'native'}</span>
+            <span>{runtimeLabel(session.runtime)}</span>
             {agent?.native ? (
               <>
                 <span>·</span>
@@ -1044,7 +1044,7 @@ function SessionInspector({
           <dt>Agent</dt>
           <dd>{session.agentName}</dd>
           <dt>Runtime</dt>
-          <dd>{session.runtime === 'acp' ? 'External (ACP)' : 'Native (AQLYNT)'}</dd>
+          <dd>{runtimeLabel(session.runtime, 'long')}</dd>
           {agent?.native ? (
             <>
               <dt>Model</dt>

@@ -19,6 +19,7 @@ All of this lives in Aqlynt's user-data directory (`%APPDATA%\Aqlynt`, `~/Librar
 |---|---|---|
 | You prompt a **native agent backed by a remote provider** (Anthropic, OpenAI, Gemini, or a remote OpenAI-compatible endpoint) | Your prompt, the conversation, tool definitions, and the tool results the agent requested (for example file contents it read, search results, test output) | That provider, under your account |
 | You prompt an **external ACP agent** | Whatever the agent sends to its own backend — Aqlynt cannot see or limit what an external agent transmits | The agent's vendor |
+| You prompt the **Claude Code agent** | Your prompt, the conversation, the results of the AQLYNT tools Claude used (its own tools are switched off), plus whatever Claude Code itself adds: your Claude settings and the project's `CLAUDE.md` files. Claude Code also keeps its conversation history under `~/.claude` on this computer. | Anthropic, under the Claude account or API key that Claude Code is signed in with. AQLYNT never sees those credentials. |
 | You **check for updates** | A request for the release metadata file (no project data, no identifiers beyond what any HTTPS request carries) | GitHub |
 | You open an **external link** | The URL | Your browser |
 | You **install an integration** with approval | Whatever the installer downloads | The integration's distribution source |

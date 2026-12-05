@@ -1,7 +1,7 @@
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
 import type * as acp from '@agentclientprotocol/sdk';
-import type { ActorDTO, ExternalMcpServerDTO, SessionDTO, SessionEventDTO, SettingsDTO } from '../../shared/models';
+import type { ActorDTO, AgentLaunchSpec, AgentRuntimeKind, ExternalMcpServerDTO, SessionDTO, SessionEventDTO, SettingsDTO } from '../../shared/models';
 import type { ChangeService } from '../ledger/changes';
 import type { CheckpointService } from '../ledger/checkpoints';
 import type { LedgerService } from '../ledger/ledger';
@@ -20,6 +20,8 @@ import { ensureDir, readJsonFile, writeJsonFile } from '../util/fs';
 import { newId, nowIso } from '../util/ids';
 import type { Logger } from '../util/logger';
 import { AcpAgentSession } from './acp-runtime';
+import { ClaudeCodeSession } from './claude-code-runtime';
+import { TOOL_CATEGORY_KIND } from './instructions';
 import { NativeAgentSession } from './native-runtime';
 import type { AgentRegistry } from './registry';
 import type { AgentSession, SessionBinding, TurnResult } from './types';
@@ -156,13 +158,24 @@ export class SessionManager {
     };
 
     if (!opts.preAuthorized) {
+      const launchLine = `\`${[agent.launch?.command ?? '', ...(agent.launch?.args ?? [])].join(' ').trim()}\``;
+      const startDetail: Record<AgentRuntimeKind, string> = {
+        acp: `Launches the external agent process ${launchLine} in ${project.rootPath}.`,
+        native: `Runs AQLYNT's native agent loop with ${agent.native?.model}.`,
+        'claude-code': `Runs your installed Claude Code CLI (${launchLine}) in ${project.rootPath} under its own sign-in. Its built-in shell and file tools are switched off; it works only through AQLYNT's tools.`,
+      };
+      const handling: Record<AgentRuntimeKind, string> = {
+        acp: 'The agent runs as your user and may also use its own tools; AQLYNT records what flows through the protocol and checkpoints the project before every turn.',
+        native: 'Every tool call is mediated by AQLYNT.',
+        'claude-code': 'Every tool call is mediated by AQLYNT. Claude Code also reads your own Claude settings and the project\'s CLAUDE.md files, and keeps its usual conversation history on this computer.',
+      };
       await this.deps.guard.authorize({
         projectId: project.id,
         capability: 'agent.session',
         actor,
         sessionId,
         title: `Start ${agent.name} on ${project.name}`,
-        detail: agent.runtime === 'acp' ? `Launches the external agent process \`${agent.launch?.command} ${agent.launch?.args.join(' ') ?? ''}\` in ${project.rootPath}.` : `Runs AQLYNT's native agent loop with ${agent.native?.model}.`,
+        detail: startDetail[agent.runtime],
       });
       await this.deps.guard.authorize({
         projectId: project.id,
@@ -172,7 +185,7 @@ export class SessionManager {
         destinationLocal: !remote,
         grantKey: `provider:${agent.id}`,
         title: `Share project content with ${agent.name}`,
-        detail: `Prompts, and any project content the agent reads, will be sent to ${agent.vendor ?? provider?.name ?? agent.name}${remote ? ' over the internet' : ''}. ${agent.runtime === 'acp' ? 'The agent runs as your user and may also use its own tools; AQLYNT records what flows through the protocol and checkpoints the project before every turn.' : 'Every tool call is mediated by AQLYNT.'}`,
+        detail: `Prompts, and any project content the agent reads, will be sent to ${agent.vendor ?? provider?.name ?? agent.name}${remote ? ' over the internet' : ''}. ${handling[agent.runtime]}`,
       });
     }
 
@@ -202,18 +215,37 @@ export class SessionManager {
     this.emitChanged();
     const emit = (e: SessionEventDTO): void => this.push(live, e);
 
+    // A per-session MCP bridge token for agents that reach AQLYNT's tools over MCP.
+    const issueBridgeToken = (): string | undefined => {
+      if (!this.deps.bridge.running) {
+        emit({ type: 'notice', id: newId('evt'), level: 'warning', text: 'The AQLYNT MCP bridge is not running; the agent will not have AQLYNT tools.', ts: nowIso() });
+        return undefined;
+      }
+      live.token = this.deps.bridge.issueToken({
+        projectId: project.id,
+        actor,
+        sessionId,
+        label: agent.name,
+        ...(opts.proposalOnly ? { proposalOnly: true } : {}),
+        ...(opts.isolatedWorkspace ? { workspaceOverride: opts.isolatedWorkspace } : {}),
+      });
+      return live.token;
+    };
+    const launchEnv = async (launch: AgentLaunchSpec): Promise<Record<string, string>> => {
+      const env: Record<string, string> = { ...launch.env };
+      for (const c of launch.credentialEnv ?? []) {
+        const v = await this.deps.providers.credential(c.providerId);
+        if (v) env[c.envVar] = v;
+      }
+      return env;
+    };
+    let billing: string | undefined;
+
     try {
       if (agent.runtime === 'acp') {
         const mcpServers: acp.McpServer[] = [];
-        if (this.deps.bridge.running) {
-          live.token = this.deps.bridge.issueToken({
-            projectId: project.id,
-            actor,
-            sessionId,
-            label: agent.name,
-            ...(opts.proposalOnly ? { proposalOnly: true } : {}),
-            ...(opts.isolatedWorkspace ? { workspaceOverride: opts.isolatedWorkspace } : {}),
-          });
+        const token = issueBridgeToken();
+        if (token) {
           const cmd = this.deps.bridgeCommand();
           mcpServers.push({
             name: 'aqlynt',
@@ -222,11 +254,9 @@ export class SessionManager {
             env: [
               { name: 'ELECTRON_RUN_AS_NODE', value: '1' },
               { name: 'AQLYNT_BRIDGE', value: this.deps.bridge.endpoint },
-              { name: 'AQLYNT_TOKEN', value: live.token },
+              { name: 'AQLYNT_TOKEN', value: token },
             ],
           });
-        } else {
-          emit({ type: 'notice', id: newId('evt'), level: 'warning', text: 'The AQLYNT MCP bridge is not running; the agent will not have AQLYNT tools.', ts: nowIso() });
         }
         for (const s of (await this.deps.externalMcpServers()).filter((x) => x.enabled && x.shareWithAgents)) {
           if (s.transport === 'stdio' && s.command) {
@@ -236,11 +266,7 @@ export class SessionManager {
           }
         }
         const { launch, command } = await this.deps.agents.resolveLaunch(agent.id);
-        const env: Record<string, string> = { ...launch.env };
-        for (const c of launch.credentialEnv ?? []) {
-          const v = await this.deps.providers.credential(c.providerId);
-          if (v) env[c.envVar] = v;
-        }
+        const env = await launchEnv(launch);
         const session = await AcpAgentSession.start(
           {
             binding,
@@ -259,6 +285,36 @@ export class SessionManager {
         live.session = session;
         if (session.modes) dto.modes = session.modes;
         await this.deps.agents.recordNegotiated(agent.id, session.negotiated);
+      } else if (agent.runtime === 'claude-code') {
+        const { launch, command } = await this.deps.agents.resolveLaunch(agent.id);
+        const env = await launchEnv(launch);
+        const token = issueBridgeToken();
+        const shared = (await this.deps.externalMcpServers()).filter((x) => x.enabled && x.shareWithAgents);
+        if (shared.length) {
+          emit({ type: 'notice', id: newId('evt'), level: 'info', text: `External MCP servers (${shared.map((s) => s.name).join(', ')}) are not passed to Claude Code; it uses AQLYNT's tools only.`, ts: nowIso() });
+        }
+        const session = await ClaudeCodeSession.start(
+          {
+            binding,
+            actor,
+            ledger: this.deps.ledger,
+            logger: this.deps.logger.child('claude-code'),
+            emit,
+            projectName: project.name,
+            describeTool: (name) => {
+              const tool = this.deps.executor.get(name);
+              return tool ? { title: tool.title, kind: TOOL_CATEGORY_KIND[tool.category] } : undefined;
+            },
+          },
+          {
+            command,
+            args: launch.args,
+            env,
+            ...(token ? { bridge: { ...this.deps.bridgeCommand(), endpoint: this.deps.bridge.endpoint, token } } : {}),
+          },
+        );
+        live.session = session;
+        billing = session.billing.kind;
       } else {
         if (!agent.native) throw new AqlyntError(ErrorCodes.InvalidInput, 'Native agent has no provider configured');
         const provider = await this.deps.providers.instance(agent.native.providerId);
@@ -279,7 +335,7 @@ export class SessionManager {
         actor,
         sessionId,
         summary: `Session started: ${agent.name}`,
-        data: { agentId: agent.id, runtime: agent.runtime, remote, isolated: binding.isolated, proposalOnly: binding.proposalOnly, model: agent.native?.model },
+        data: { agentId: agent.id, runtime: agent.runtime, remote, isolated: binding.isolated, proposalOnly: binding.proposalOnly, model: agent.native?.model, ...(billing ? { billing } : {}) },
       });
       this.setState(live, 'ready');
       return dto;

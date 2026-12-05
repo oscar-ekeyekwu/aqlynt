@@ -161,7 +161,7 @@ function StepContent({ step, index, onSkipAll, skipBusy }: { step: OnboardingSte
           intro="Providers are model APIs — Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint, or a local Ollama. AQLYNT runs its own native agent on them."
           why={{
             title: 'Do I need one?',
-            text: 'Only if you want the native agent. External coding agents (next step) bring their own model access. Local providers such as Ollama keep everything on this machine.',
+            text: 'Only if you want the native agent. External coding agents (next step) bring their own model access: with a Claude subscription, skip this and use the Claude Code agent, which uses your plan instead of API credits. Local providers such as Ollama keep everything on this machine.',
           }}
         >
           <ProviderManager />

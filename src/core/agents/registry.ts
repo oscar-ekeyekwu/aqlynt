@@ -1,14 +1,17 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { AgentCapabilityProfile, AgentDTO, AgentLaunchSpec, AgentSaveInput, NegotiatedCapabilities } from '../../shared/models';
+import type { AgentCapabilityProfile, AgentDTO, AgentLaunchSpec, AgentRuntimeKind, AgentSaveInput, NegotiatedCapabilities } from '../../shared/models';
 import { which } from '../exec/which';
 import type { ProviderRegistry } from '../providers/registry';
 import { TypedEmitter } from '../util/emitter';
 import { AqlyntError, ErrorCodes } from '../util/errors';
 import { newId, nowIso } from '../util/ids';
 import { JsonStore } from '../util/json-store';
-import { BUILTIN_ACP_AGENTS } from './catalog';
+import { BUILTIN_AGENTS } from './catalog';
+import { claudeCodeArgsProblem } from './claude-code-runtime';
 import type { AgentDescriptor } from './types';
+
+const ID_PREFIX: Record<AgentRuntimeKind, string> = { acp: 'acp', native: 'nat', 'claude-code': 'cc' };
 
 const launchSchema = z.object({
   command: z.string(),
@@ -29,7 +32,7 @@ const customSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
-  runtime: z.enum(['acp', 'native']),
+  runtime: z.enum(['acp', 'native', 'claude-code']),
   enabled: z.boolean(),
   launch: launchSchema.optional(),
   native: z.object({ providerId: z.string(), model: z.string() }).optional(),
@@ -80,7 +83,7 @@ export class AgentRegistry {
 
   private async descriptors(): Promise<AgentDescriptor[]> {
     const doc = await this.store.get();
-    const builtins = BUILTIN_ACP_AGENTS.map((b): AgentDescriptor => {
+    const builtins = BUILTIN_AGENTS.map((b): AgentDescriptor => {
       const o = doc.overrides[b.id];
       return {
         ...b,
@@ -199,9 +202,14 @@ export class AgentRegistry {
   }
 
   async save(input: AgentSaveInput): Promise<AgentDTO> {
-    const builtin = BUILTIN_ACP_AGENTS.find((b) => b.id === input.id) ?? (input.id?.startsWith('native:') ? { id: input.id } : undefined);
+    const builtin = BUILTIN_AGENTS.find((b) => b.id === input.id) ?? (input.id?.startsWith('native:') ? { id: input.id } : undefined);
     if (input.runtime === 'acp' && !input.launch && !builtin) throw new AqlyntError(ErrorCodes.InvalidInput, 'ACP agents need a launch command.');
     if (input.runtime === 'native' && !input.native && !builtin) throw new AqlyntError(ErrorCodes.InvalidInput, 'Native agents need a provider and model.');
+    if (input.runtime === 'claude-code' && input.launch) {
+      const problem = claudeCodeArgsProblem(input.launch.args);
+      if (problem) throw new AqlyntError(ErrorCodes.InvalidInput, problem);
+    }
+    const launch = input.launch ?? (input.runtime === 'claude-code' && !builtin ? { command: 'claude', args: [] } : undefined);
     let id = input.id;
     await this.store.update((doc) => {
       if (builtin && id) {
@@ -213,7 +221,7 @@ export class AgentRegistry {
         };
         return;
       }
-      id = id ?? newId(input.runtime === 'acp' ? 'acp' : 'nat');
+      id = id ?? newId(ID_PREFIX[input.runtime]);
       const existing = doc.custom.find((c) => c.id === id);
       const locality = input.profile?.locality ?? 'remote';
       const rec = {
@@ -222,9 +230,9 @@ export class AgentRegistry {
         description: input.description ?? '',
         runtime: input.runtime,
         enabled: input.enabled,
-        ...(input.launch ? { launch: input.launch } : {}),
+        ...(launch ? { launch } : {}),
         ...(input.native ? { native: input.native } : {}),
-        profile: { ...DEFAULT_NATIVE_PROFILE(locality), supportsMcp: input.runtime === 'acp', ...existing?.profile, ...input.profile },
+        profile: { ...DEFAULT_NATIVE_PROFILE(locality), supportsMcp: input.runtime !== 'native', ...existing?.profile, ...input.profile },
       };
       if (existing) Object.assign(existing, rec);
       else doc.custom.push(rec);

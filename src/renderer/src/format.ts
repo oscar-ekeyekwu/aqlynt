@@ -1,4 +1,4 @@
-import type { ActorDTO } from '../../shared/models';
+import type { ActorDTO, AgentRuntimeKind } from '../../shared/models';
 
 export function formatBytes(bytes: number | undefined): string {
   if (bytes === undefined || !Number.isFinite(bytes)) return '—';
@@ -61,6 +61,16 @@ export function formatActor(actor: ActorDTO | undefined): string {
   const name = actor.agentName ?? actor.agentId ?? 'Agent';
   const extra = [actor.runtime, actor.model].filter(Boolean).join(' · ');
   return extra ? `${name} (${extra})` : name;
+}
+
+const RUNTIME_LABEL: Record<AgentRuntimeKind, { short: string; long: string }> = {
+  acp: { short: 'ACP', long: 'External agent (ACP)' },
+  native: { short: 'native', long: 'Native (AQLYNT)' },
+  'claude-code': { short: 'Claude Code', long: 'Claude Code CLI (your sign-in)' },
+};
+
+export function runtimeLabel(runtime: AgentRuntimeKind, style: 'short' | 'long' = 'short'): string {
+  return RUNTIME_LABEL[runtime][style];
 }
 
 export function pluralize(n: number, one: string, many = `${one}s`): string {

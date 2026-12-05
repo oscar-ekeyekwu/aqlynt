@@ -15,7 +15,7 @@ Aqlynt's core is self-contained. Everything else — Git, language servers, test
 | `debugger` | lldb-dap, debugpy, Delve, Node inspector | Detection and configuration (debug sessions are planned) |
 | `profiler` | Platform and language profilers | Detection and configuration (profiling workflows are planned) |
 | `runtime` | Node.js, Python, Go, Rust, Java, .NET | Detecting project runtimes and versions |
-| `agent-cli` | ACP agents and adapters | Agent availability in the registry |
+| `agent-cli` | ACP agents and adapters, the Claude Code CLI | Agent availability in the registry |
 
 Planned categories (shown as "planned" in the registry): `container` (Docker), `browser-automation` (Playwright), `database` (database clients and migration tools), `security-scanner` (dependency and SAST scanners), `binary-analysis` (disassemblers and decompilers).
 

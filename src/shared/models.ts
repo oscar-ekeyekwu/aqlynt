@@ -175,7 +175,7 @@ export interface ActorDTO {
   kind: 'user' | 'agent' | 'system';
   agentId?: string;
   agentName?: string;
-  runtime?: 'acp' | 'native' | 'mcp-external';
+  runtime?: AgentRuntimeKind | 'mcp-external';
   providerId?: string;
   model?: string;
   sessionId?: string;
@@ -384,7 +384,13 @@ export interface ProviderSaveInput {
 
 // ───────────────────────────── Agents / sessions ─────────────────────────────
 
-export type AgentRuntimeKind = 'acp' | 'native';
+/**
+ * acp: an external agent speaking the Agent Client Protocol.
+ * native: AQLYNT's own agent loop over a model provider.
+ * claude-code: the user's installed, unmodified Claude Code CLI under their own sign-in, with its
+ * built-in tools switched off so it works only through AQLYNT's tools.
+ */
+export type AgentRuntimeKind = 'acp' | 'native' | 'claude-code';
 export type AgentAvailability = 'available' | 'not-installed' | 'misconfigured' | 'disabled' | 'unknown';
 
 export type TaskCategory =

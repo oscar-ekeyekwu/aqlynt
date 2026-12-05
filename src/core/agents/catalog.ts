@@ -1,15 +1,37 @@
 import type { AgentDescriptor } from './types';
 
 /**
- * Known ACP-compatible coding agents. Nothing here is bundled: each agent is an optional,
+ * Known external coding agents. Nothing here is bundled: each agent is an optional,
  * separately licensed external program that the user installs and authenticates themselves.
  * Launch commands are editable in the UI because agents change their CLIs over time.
  */
-export const BUILTIN_ACP_AGENTS: AgentDescriptor[] = [
+export const BUILTIN_AGENTS: AgentDescriptor[] = [
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    description:
+      "Runs your installed Claude Code CLI, unmodified, under your own sign-in: a Claude Pro, Max, Team or Enterprise subscription, or an API key. Its built-in shell and file tools are switched off, so it works only through AQLYNT's tools, permissions and change proposals.",
+    runtime: 'claude-code',
+    vendor: 'Anthropic',
+    homepage: 'https://code.claude.com/docs',
+    source: 'builtin',
+    enabled: true,
+    // Only --model, --effort and --fallback-model may be added (for example `--model opus`).
+    launch: { command: 'claude', args: [] },
+    install: {
+      instructions: 'Install Claude Code (https://code.claude.com/docs/en/setup), then run `claude` once in a terminal and sign in with your Claude account. AQLYNT never sees your Claude credentials.',
+      command: { command: 'npm', args: ['install', '-g', '@anthropic-ai/claude-code'] },
+      homepage: 'https://code.claude.com/docs/en/setup',
+      license: "Proprietary (© Anthropic PBC; use is subject to Anthropic's terms)",
+    },
+    profile: { strengths: ['implement', 'refactor', 'debug', 'review', 'architecture'], canEditFiles: true, canRunCommands: true, supportsMcp: true, locality: 'remote', costTier: 'unknown' },
+  },
   {
     id: 'claude-agent',
     name: 'Claude Agent (ACP adapter)',
-    description: "Anthropic's Claude coding agent via the official ACP adapter. Uses your existing Claude login or ANTHROPIC_API_KEY.",
+    // Anthropic does not allow third-party products built on its Agent SDK (which this adapter uses) to
+    // offer claude.ai sign-in, so subscription users are pointed at the Claude Code agent instead.
+    description: "Anthropic's Claude coding agent via the ACP adapter, billed to an Anthropic API key (ANTHROPIC_API_KEY). To use a Claude subscription, use the Claude Code agent instead.",
     runtime: 'acp',
     vendor: 'Anthropic',
     homepage: 'https://github.com/agentclientprotocol/claude-agent-acp',
@@ -18,7 +40,7 @@ export const BUILTIN_ACP_AGENTS: AgentDescriptor[] = [
     launch: { command: 'claude-agent-acp', args: [] },
     fallbackLaunches: [{ command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp'] }],
     install: {
-      instructions: 'Install the adapter with `npm install -g @agentclientprotocol/claude-agent-acp` (requires Node.js), then sign in with Claude Code or set ANTHROPIC_API_KEY.',
+      instructions: 'Install the adapter with `npm install -g @agentclientprotocol/claude-agent-acp` (requires Node.js), then set ANTHROPIC_API_KEY. To use a Claude subscription, use the Claude Code agent instead.',
       command: { command: 'npm', args: ['install', '-g', '@agentclientprotocol/claude-agent-acp'] },
       homepage: 'https://github.com/agentclientprotocol/claude-agent-acp',
     },

@@ -59,7 +59,7 @@ flowchart TB
 | `toolchain` | Integration registry: detection of Git, language servers, test runners, build systems, static analysers, debuggers, profilers; per-project command targets. |
 | `tools` | Engineering tool contract (schema, capability, read-only flag, requirements) and the executor pipeline. |
 | `mcp` | MCP server factory over the tool catalog, bridge host (named pipe / Unix socket, token auth), bridge client. |
-| `agents` | Agent registry and catalog, ACP runtime (client side), native runtime (Aqlynt-owned loop over a model provider), session manager. |
+| `agents` | Agent registry and catalog, ACP runtime (client side), Claude Code runtime (the user's own `claude` CLI with only AQLYNT's tools, [ADR-0011](../adr/0011-claude-code-cli-runtime.md)), native runtime (Aqlynt-owned loop over a model provider), session manager. |
 | `providers` | Model provider interface and adapters: Anthropic (official SDK), OpenAI/OpenAI-compatible/Ollama, Gemini; model metadata. |
 | `skills` | SKILL.md loader and validator (built-in, user, community; override rules), skill rendering into prompts. |
 | `intelligence` | Knowledge store with provenance and status (verified / hypothesis / stale / rejected), analyzers, staleness detection, refresh. |

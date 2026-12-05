@@ -1,26 +1,12 @@
 import { z } from 'zod';
-import type { ActorDTO, ToolCallKind } from '../../shared/models';
+import type { ActorDTO } from '../../shared/models';
 import type { LedgerService } from '../ledger/ledger';
 import type { ChatBlock, ChatMessage, ChatTool, Effort, ModelProvider } from '../providers/types';
 import type { ToolExecutor } from '../tools/executor';
-import type { ToolCategory } from '../tools/types';
 import { AqlyntError, ErrorCodes, toErrorMessage } from '../util/errors';
 import { newId, nowIso } from '../util/ids';
+import { agentInstructions, TOOL_CATEGORY_KIND } from './instructions';
 import type { AgentSession, SessionBinding, SessionEventSink, TurnResult } from './types';
-
-const CATEGORY_KIND: Record<ToolCategory, ToolCallKind> = {
-  project: 'read',
-  files: 'read',
-  git: 'read',
-  navigation: 'search',
-  tests: 'execute',
-  build: 'execute',
-  changes: 'edit',
-  metadata: 'read',
-  history: 'read',
-  knowledge: 'think',
-  skills: 'read',
-};
 
 export interface NativeHost {
   binding: SessionBinding;
@@ -33,23 +19,6 @@ export interface NativeHost {
   projectName: string;
   effort?: Effort;
   maxIterations?: number;
-}
-
-function systemPrompt(projectName: string): string {
-  // Stable text (no timestamps/ids) so the provider can cache the prefix.
-  return [
-    `You are an engineering agent working inside AQLYNT on the project "${projectName}".`,
-    'You can only act through the provided tools. They are the same controlled tools AQLYNT exposes over MCP:',
-    '- Inspect before acting: project_overview, knowledge_query, list_files, search_text, read_file, find_symbols, find_definition, find_references, git_status, git_diff.',
-    '- Commands run only as detected targets (list_command_targets → run_tests / run_build / run_analysis).',
-    '- Change files ONLY with propose_change. Keep edits minimal and focused; use exact `replacements` for small edits. The user or their policy approves every change, and you must respect rejections.',
-    '- Record conclusions you could not verify with record_finding; they are stored as hypotheses.',
-    'Working rules:',
-    '- Distinguish verified facts (backed by file contents, tool output or test results) from hypotheses, and say which is which.',
-    '- Verify your work (run the relevant tests or build) when targets exist, and report the actual result.',
-    '- If a tool fails or is denied, adapt or explain; never claim an action succeeded unless the tool result says so.',
-    '- Finish with a concise summary: what you found or changed, how it was verified, and any open questions.',
-  ].join('\n');
 }
 
 /**
@@ -100,7 +69,7 @@ export class NativeAgentSession implements AgentSession {
         let acc = '';
         let thought = '';
         const result = await provider.turn(
-          { model: this.host.model, system: systemPrompt(this.host.projectName), messages: this.history, tools: this.tools, ...(this.host.effort ? { effort: this.host.effort } : {}) },
+          { model: this.host.model, system: agentInstructions(this.host.projectName), messages: this.history, tools: this.tools, ...(this.host.effort ? { effort: this.host.effort } : {}) },
           (e) => {
             if (e.type === 'text_delta') {
               acc += e.text;
@@ -141,7 +110,7 @@ export class NativeAgentSession implements AgentSession {
         const results: ChatBlock[] = [];
         for (const call of toolUses) {
           const tool = executor.get(call.name);
-          const kind = tool ? CATEGORY_KIND[tool.category] : 'other';
+          const kind = tool ? TOOL_CATEGORY_KIND[tool.category] : 'other';
           const toolCallId = call.id;
           const title = tool ? `${tool.title}` : call.name;
           const detail = JSON.stringify(call.input ?? {}, null, 2).slice(0, 2000);

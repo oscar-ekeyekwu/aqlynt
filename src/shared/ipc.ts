@@ -160,7 +160,7 @@ export const ipcInputSchemas = {
       id: id.optional(),
       name: z.string().min(1).max(100),
       description: z.string().max(1000).optional(),
-      runtime: z.enum(['acp', 'native']),
+      runtime: z.enum(['acp', 'native', 'claude-code']),
       launch: launchSpec.optional(),
       native: z.object({ providerId: id, model: z.string().min(1).max(200) }).strict().optional(),
       profile: z

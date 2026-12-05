@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AgentCapabilityProfile, AgentDTO, ProviderDTO, TaskCategory } from '../../../shared/models';
+import type { AgentCapabilityProfile, AgentDTO, AgentRuntimeKind, ProviderDTO, TaskCategory } from '../../../shared/models';
 import { call, errorMessage, openExternal, useAsync, useEvent } from '../api';
 import { useRunner, useToast } from '../toast';
 import { SectionHeader } from '../components/SectionHeader';
@@ -16,7 +16,7 @@ import { Segmented } from '../components/Segmented';
 import { CodeBlock } from '../components/Markdown';
 import { IntegrationsMap } from '../components/IntegrationsMap';
 import { useConfirm } from '../components/Confirm';
-import { envToLines, formatRelative, parseEnvLines, splitLines } from '../format';
+import { envToLines, formatRelative, parseEnvLines, runtimeLabel, splitLines } from '../format';
 import { useNav } from '../workspace/nav';
 
 const CATEGORIES: TaskCategory[] = [
@@ -148,7 +148,7 @@ export function AgentList({ compact = false, openNewOn }: { compact?: boolean; o
                 <div className="list-row-main">
                   <div className="list-row-title">
                     <strong>{a.name}</strong>
-                    <Badge tone="outline">{a.runtime === 'acp' ? 'External · ACP' : 'Native'}</Badge>
+                    <Badge tone="outline">{runtimeLabel(a.runtime, 'long')}</Badge>
                     <LocalityBadge locality={a.profile.locality} />
                     {a.source === 'user' ? <Badge tone="accent">custom</Badge> : null}
                   </div>
@@ -313,7 +313,7 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
   const providers = useAsync(() => call('providers.list', {}), []);
   const [name, setName] = useState(agent ? (isBuiltin ? `${agent.name} (custom)` : agent.name) : '');
   const [description, setDescription] = useState(agent?.description ?? '');
-  const [runtime, setRuntime] = useState<'acp' | 'native'>(agent?.runtime ?? 'acp');
+  const [runtime, setRuntime] = useState<AgentRuntimeKind>(agent?.runtime ?? 'acp');
   const [command, setCommand] = useState(agent?.launch?.command ?? '');
   const [args, setArgs] = useState((agent?.launch?.args ?? []).join('\n'));
   const [env, setEnv] = useState(envToLines(agent?.launch?.env));
@@ -349,8 +349,8 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
       setError(parsedEnv.error);
       return;
     }
-    if (runtime === 'acp' && !command.trim()) {
-      setError('A launch command is required for ACP agents.');
+    if (runtime !== 'native' && !command.trim()) {
+      setError(runtime === 'acp' ? 'A launch command is required for ACP agents.' : 'Enter the Claude Code command (usually `claude`).');
       return;
     }
     if (runtime === 'native' && (!providerId || !model.trim())) {
@@ -365,7 +365,7 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
           name: name.trim(),
           ...(description.trim() ? { description: description.trim() } : {}),
           runtime,
-          ...(runtime === 'acp'
+          ...(runtime !== 'native'
             ? {
                 launch: {
                   command: command.trim(),
@@ -410,8 +410,17 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
           </Field>
           <Field label="Runtime">
-            <select value={runtime} onChange={(e) => setRuntime(e.target.value as 'acp' | 'native')} disabled={agent !== null && !isBuiltin}>
+            <select
+              value={runtime}
+              onChange={(e) => {
+                const next = e.target.value as AgentRuntimeKind;
+                setRuntime(next);
+                if (next === 'claude-code' && !command.trim()) setCommand('claude');
+              }}
+              disabled={agent !== null && !isBuiltin}
+            >
               <option value="acp">ACP agent (external process)</option>
+              <option value="claude-code">Claude Code CLI (your Claude sign-in)</option>
               <option value="native">AQLYNT-native agent (model provider)</option>
             </select>
           </Field>
@@ -419,13 +428,18 @@ function AgentEditor({ agent, onClose, onSaved }: { agent: AgentDTO | null; onCl
         <Field label="Description">
           <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
         </Field>
-        {runtime === 'acp' ? (
+        {runtime !== 'native' ? (
           <>
-            <Field label="Command" hint="Executable to launch. It must speak ACP over stdio.">
+            {runtime === 'claude-code' ? (
+              <Banner tone="info">
+                Runs your installed Claude Code under its own sign-in, so a Claude subscription is used instead of API credits. Its built-in shell and file tools are switched off; it works only through AQLYNT&apos;s tools.
+              </Banner>
+            ) : null}
+            <Field label="Command" hint={runtime === 'acp' ? 'Executable to launch. It must speak ACP over stdio.' : 'The Claude Code executable, usually `claude`.'}>
               <input type="text" className="mono" value={command} onChange={(e) => setCommand(e.target.value)} />
             </Field>
             <div className="form-grid">
-              <Field label="Arguments" hint="One per line">
+              <Field label="Arguments" hint={runtime === 'acp' ? 'One per line' : 'One per line. Only --model, --effort and --fallback-model, e.g. --model and opus on separate lines.'}>
                 <textarea className="mono" value={args} onChange={(e) => setArgs(e.target.value)} rows={4} />
               </Field>
               <Field label="Environment" hint="KEY=VALUE per line. Do not put secrets here — configure provider credentials instead.">
