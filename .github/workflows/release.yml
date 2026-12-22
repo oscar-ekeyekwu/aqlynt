@@ -224,7 +224,7 @@ jobs:
         run: rm -f "${RUNNER_TEMP}"/AuthKey_*.p8
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: aqlynt-${{ matrix.platform }}
           if-no-files-found: error
