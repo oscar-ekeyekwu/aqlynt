@@ -24,6 +24,17 @@ All notable changes to Aqlynt are documented here. The format follows [Keep a Ch
 - Remove a project from AQLYNT (from the project menu) without touching its files.
 - A short launch animation while AQLYNT starts: the arch is built and the keystone set. It is shown still when the system asks for reduced motion, and never delays a workspace that is already ready.
 - `npm run brand` regenerates the application icons, the SVG logo files and the in-app logo from one geometry file (`scripts/brand/geometry.mjs`).
+- Documentation: [Getting started](docs/getting-started.md) (build and run from source), [the permission model](docs/permissions.md), and [ledger, change tracking and reversibility](docs/ledger.md), including what ledger verification does and doesn't detect. The README now marks each capability as implemented, in development or planned, and includes a platform support table.
+
+### Fixed
+
+- Wording that overstated the ledger:
+  - The Ledger section no longer says that verification "can prove nothing was altered". It detects an entry that was edited, reordered or removed from the middle of the record. Removing the newest entries, or rewriting the whole chain, isn't detected.
+  - Onboarding, navigation and the threat model now say the ledger records what agents do *through* AQLYNT.
+- Platform and release wording:
+  - The README and install guide no longer describe Aqlynt as cross-platform, or point to releases that haven't been published.
+  - Windows is the launch target; macOS and Linux are experimental.
+- The licence's appendix boilerplate names the copyright holder, matching NOTICE.
 
 ## [0.1.0] - Unreleased
 

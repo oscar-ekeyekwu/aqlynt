@@ -259,7 +259,7 @@ function WelcomeStep({ onSkipAll, skipBusy }: { onSkipAll: () => void; skipBusy:
     { icon: 'shieldCheck', title: 'You stay in control', text: 'Granular permissions, explicit approvals, checkpoints and one-step revert for every applied change.' },
     { icon: 'layers', title: 'Any agent, any model', text: 'Use the coding agents and model providers you prefer, side by side, routed by measured results.' },
     { icon: 'lock', title: 'Local-first', text: 'Indexing, project memory, Git and tools run here. AQLYNT tells you whenever content would leave this machine.' },
-    { icon: 'ledger', title: 'Verifiable', text: 'A tamper-evident ledger records every operation. No telemetry; credentials are protected by your OS.' },
+    { icon: 'ledger', title: 'Verifiable', text: 'A tamper-evident ledger records what agents do through AQLYNT. No telemetry; credentials are protected by your OS.' },
   ];
   return (
     <div className="stack loose">
@@ -270,7 +270,7 @@ function WelcomeStep({ onSkipAll, skipBusy }: { onSkipAll: () => void; skipBusy:
         </h1>
         <p className="ob-intro">
           AQLYNT is an engineering workspace where AI agents, tools and your own judgement work together. Agents do the work through
-          controlled tools; you approve what matters, review every change, and can trace or undo anything they did.
+          controlled tools; you approve what matters, review every change, and can trace or undo what they did through those tools.
         </p>
       </div>
       <HowItWorks />

@@ -1,6 +1,10 @@
 # Installing Aqlynt
 
-Aqlynt is distributed through **GitHub Releases** (the canonical source) and the official Aqlynt website, which links to the same release assets. You do not need Node.js, Python, Git or any developer tooling to install or run it.
+> **No release has been published yet.** Aqlynt 0.1.0 is pre-release and has no tagged release, so there's nothing to download. Until there is, run it from source: see [Getting started](../getting-started.md). This page describes the release files as they are configured.
+
+Aqlynt will be distributed through **GitHub Releases**, the canonical source. You won't need Node.js, Python, Git or any developer tooling to install or run a release.
+
+Platform status is in [system requirements](system-requirements.md#platform-support). Only Windows is the launch target. macOS and Linux builds are experimental.
 
 Check [system requirements](system-requirements.md) first.
 

@@ -110,7 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: 'ledger',
         needsProject: true,
         layout: 'page',
-        description: 'Tamper-evident record of everything agents did here',
+        description: 'Tamper-evident record of what agents did through AQLYNT',
         shortcut: 'mod+5',
       },
       {

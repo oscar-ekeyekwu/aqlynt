@@ -32,7 +32,7 @@ Planned:
 
 ## Platforms and distribution
 
-- 0.1.0: Windows first (x64, ARM64), macOS (Apple Silicon, Intel) and Linux x64 builds from the same pipeline; GitHub Releases as the canonical source.
+- 0.1.0: Windows is the launch target (x64, ARM64). macOS (Apple Silicon, Intel) and Linux x64 builds come from the same pipeline and are experimental ([platform support](distribution/system-requirements.md#platform-support)). GitHub Releases will be the canonical source; nothing has been released yet.
 - Planned: Linux ARM64; **Microsoft Store**; **Homebrew Cask**; **Flathub**; signed APT/RPM repositories.
 
 ## Not planned

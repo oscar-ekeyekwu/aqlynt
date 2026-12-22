@@ -25,7 +25,8 @@
 
 ## Ledger and data
 
-- The ledger is tamper-evident, not tamper-proof: someone with write access to your user-data directory could rewrite it entirely.
+- The ledger is tamper-evident, not tamper-proof. Someone with write access to your user-data directory could rewrite it entirely, and removing the newest entries from the end isn't detected. See [ledger.md](../ledger.md).
+- Reverting an applied change is refused if its files were modified afterwards. Restore a checkpoint instead.
 - Ledgers are not yet rotated; very long-lived projects accumulate large ledger files.
 
 ## Updates

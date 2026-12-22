@@ -99,7 +99,7 @@ flowchart LR
 
 | Threat | Mitigation |
 |---|---|
-| Ledger tampering | Hash chain detects modification, deletion and reordering (`ledger.verify`). A local attacker able to rewrite the whole file can forge a new chain — the ledger is tamper-evident, not tamper-proof. |
+| Ledger tampering | The hash chain detects an entry modified, deleted or reordered before the latest one (`ledger.verify`). It does **not** detect the newest entries being truncated from the end, because the head hash isn't anchored anywhere else. A local attacker who can rewrite the whole file can forge a new chain. The ledger is tamper-evident, not tamper-proof; signed anchors are planned. See [ledger.md](../ledger.md). |
 | Data directory readable by other local users | Stored in the per-user application-data directory with OS default user permissions. Credentials are additionally encrypted by the OS. |
 | Corruption on crash | Atomic writes for JSON stores; torn final ledger lines tolerated and reported. |
 

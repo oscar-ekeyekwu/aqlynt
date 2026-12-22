@@ -31,7 +31,7 @@ export function LedgerSection({ projectId, initialTaskId }: { projectId: string;
     <div className="stack">
       <SectionHeader
         title="Execution ledger"
-        description="A tamper-evident record of every agent operation, approval, command and change in this project. Entries are append-only and hash-chained, so Verify integrity can prove nothing was altered. Stored locally."
+        description="A tamper-evident record of the operations, approvals, commands and changes agents make through AQLYNT in this project. Entries are append-only and hash-chained, so Verify integrity detects an entry that was edited, reordered or removed from the middle of the record. Stored locally."
       />
       <Tabs
         label="Ledger views"
