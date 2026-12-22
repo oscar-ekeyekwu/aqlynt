@@ -35,6 +35,7 @@ All notable changes to Aqlynt are documented here. The format follows [Keep a Ch
   - The README and install guide no longer describe Aqlynt as cross-platform, or point to releases that haven't been published.
   - Windows is the launch target; macOS and Linux are experimental.
 - The licence's appendix boilerplate names the copyright holder, matching NOTICE.
+- `package-lock.json` now lists the macOS, Linux and Windows-on-ARM packages of TypeScript's native compiler, rolldown and lightningcss. They were missing, so a clean `npm ci` on macOS or Linux couldn't typecheck or build. Existing entries are unchanged.
 
 ## [0.1.0] - Unreleased
 
